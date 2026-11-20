@@ -11,30 +11,42 @@ import type { ChatMessage } from "../shared/types";
 const HIDDEN = "[key hidden]";
 
 /** Known shapes of keys and tokens, so a key pasted into a chat stays out. */
-const KEY_SHAPES: [RegExp, string][] = [
-  [/\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}/g, HIDDEN],
-  [/\bgh[pousr]_[A-Za-z0-9]{20,}/g, HIDDEN],
-  [/\bgithub_pat_[A-Za-z0-9_]{20,}/g, HIDDEN],
-  [/\bxox[abposr]-[A-Za-z0-9-]{10,}/g, HIDDEN],
-  [/\bAKIA[0-9A-Z]{16}\b/g, HIDDEN],
-  [/\bAIza[0-9A-Za-z_-]{30,}/g, HIDDEN],
-  [/\b(Bearer)\s+[A-Za-z0-9._~+/=-]{16,}/gi, `$1 ${HIDDEN}`],
-  [
-    /\b(api[_-]?key|access[_-]?token|secret|password|passwd)(\s*[:=]\s*)["']?[^\s"']{8,}["']?/gi,
-    `$1$2${HIDDEN}`,
-  ],
+const KEY_SHAPES = [
+  /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{16,}/g,
+  /\bgh[pousr]_[A-Za-z0-9]{20,}/g,
+  /\bgithub_pat_[A-Za-z0-9_]{20,}/g,
+  /\bxox[abposr]-[A-Za-z0-9-]{10,}/g,
+  /\bAKIA[0-9A-Z]{16}\b/g,
+  /\bAIza[0-9A-Za-z_-]{30,}/g,
+  /\bBearer\s+(?<value>[A-Za-z0-9._~+/=-]{16,})/gi,
+  /\b(?:api[_-]?key|access[_-]?token|secret|password|passwd)\s*[:=]\s*["']?(?<value>[^\s"']{8,})/gi,
 ];
 
-/** Takes keys out of a piece of text: the saved ones first, then known shapes. */
+/** Match the original text so overlapping keys and token shapes cannot mask one another. */
 export function hideKeys(text: string, known: readonly string[] = []): string {
-  let out = text;
-  // Longest first, so a key that holds a shorter one is hidden whole.
-  for (const key of [...known].sort((a, b) => b.length - a.length)) {
-    if (key.length >= 8) out = out.split(key).join(HIDDEN);
+  const hidden = new Uint8Array(text.length);
+  for (const key of known) {
+    if (!key) continue;
+    let at = text.indexOf(key);
+    while (at !== -1) {
+      hidden.fill(1, at, at + key.length);
+      at = text.indexOf(key, at + key.length);
+    }
   }
-  for (const [shape, replacement] of KEY_SHAPES)
-    out = out.replace(shape, replacement);
-  return out;
+  for (const shape of KEY_SHAPES) {
+    for (const match of text.matchAll(shape)) {
+      const end = match.index + match[0].length;
+      hidden.fill(1, end - (match.groups?.value ?? match[0]).length, end);
+    }
+  }
+  let result = "";
+  let from = 0;
+  for (let at = hidden.indexOf(1); at !== -1; at = hidden.indexOf(1, from)) {
+    result += text.slice(from, at) + HIDDEN;
+    from = hidden.indexOf(0, at);
+    if (from === -1) return result;
+  }
+  return result + text.slice(from);
 }
 
 /** Characters that would turn a name into Markdown, written as themselves. */

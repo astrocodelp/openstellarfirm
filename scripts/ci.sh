@@ -8,6 +8,8 @@ cd "$root"
 
 step() { printf '\n== %s ==\n' "$1"; }
 
+source scripts/release/go-toolchain.sh
+
 step "install (frozen lockfile)"
 pnpm install --frozen-lockfile
 step "lint"

@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -118,6 +118,7 @@ import type { PetOutcome, PetRun, PetTurnHost } from "./pets/backend";
 import { PetService } from "./pets/service";
 import { modelPicture, previewOf } from "./picture";
 import { lookupCompany } from "./poppy";
+import { writePrivateExport } from "./private-export";
 import { Reader, ReaderError, registerReaderScheme } from "./reader";
 import { type DraftModel, registerRecording } from "./recording/service";
 import { electronScreen } from "./screen-capture";
@@ -1143,7 +1144,7 @@ async function exportAssistant(
     filters: [{ name: "Assistant file", extensions: ["json"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "json", existsSync),
     JSON.stringify(file, null, 2),
   );
@@ -1178,14 +1179,13 @@ async function exportBackup(
     filters: [{ name: "Backup file", extensions: ["json"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "json", existsSync),
     JSON.stringify(
-      buildBackup(store, includeChats, new Date(), memory),
+      buildBackup(store, includeChats, new Date(), memory, await savedKeys()),
       null,
       2,
     ),
-    { mode: 0o600 },
   );
   return true;
 }
@@ -1221,10 +1221,9 @@ async function exportChat(window: BrowserWindow, id: string): Promise<boolean> {
     filters: [{ name: "Markdown", extensions: ["md"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "md", existsSync),
     chatMarkdown(assistant.name, messages, { now, hide: await savedKeys() }),
-    { mode: 0o600 },
   );
   return true;
 }
@@ -1238,12 +1237,8 @@ async function savedKeys(): Promise<string[]> {
   ];
   const keys: string[] = [];
   for (const id of ids) {
-    try {
-      const key = await secrets.get(id);
-      if (key) keys.push(key);
-    } catch {
-      // A key the keychain cannot open is not in the chat either.
-    }
+    const key = await secrets.get(id);
+    if (key) keys.push(key);
   }
   return keys;
 }
@@ -1330,7 +1325,7 @@ async function addFolder(
   });
   const folder = picked.filePaths[0];
   if (picked.canceled || !folder) return null;
-  return store.addFolder(id, folder);
+  return store.addFolder(id, realpathSync.native(folder));
 }
 
 /** Opens StellarFirm in the person's browser. The address is built here. */
