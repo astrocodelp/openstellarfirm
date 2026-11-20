@@ -303,6 +303,7 @@ pnpm dev
 ```
 
 - **Node 22.13 or newer**: Node 22 or 24 LTS.
+- **Go 1.25 or newer** builds the bundled folder helper for development, tests and packaging.
 - **pnpm 10**, through Corepack (it comes with Node) or `npm install -g pnpm@10`.
 - **The first `pnpm dev` downloads Electron**, about 100 MB, once.
 - **A model.** Start Ollama or LM Studio with a model in it, or have a key for

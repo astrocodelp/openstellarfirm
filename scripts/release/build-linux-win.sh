@@ -50,6 +50,8 @@ git show-ref --verify --quiet "refs/tags/$ref" || die "$ref is not a tag in the 
 pkg_version="$(node -p 'require("./package.json").version')"
 [ "v$pkg_version" = "$ref" ] || die "tag $ref does not match package.json version $pkg_version"
 
+source scripts/release/go-toolchain.sh
+
 pm="$(node -p 'require("./package.json").packageManager')"
 [[ "$pm" =~ ^pnpm@[0-9]+\.[0-9]+\.[0-9]+$ ]] || die "unexpected packageManager: $pm"
 corepack enable

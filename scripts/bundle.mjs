@@ -2,6 +2,7 @@ import { copyFile, cp, mkdir, readdir, rm } from "node:fs/promises";
 import { createRequire } from "node:module";
 import { dirname, join } from "node:path";
 import { build } from "esbuild";
+import { buildFolderHelper } from "./folder-helper.mjs";
 import { writeLicences } from "./licences.mjs";
 
 const require = createRequire(import.meta.url);
@@ -19,6 +20,7 @@ const common = {
 };
 
 export async function bundleMain() {
+  buildFolderHelper();
   // The window's icon is read from beside the bundle, inside the packaged app.
   await mkdir("dist", { recursive: true });
   await copyFile("build/icon.png", "dist/icon.png");
