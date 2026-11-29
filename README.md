@@ -9,6 +9,7 @@ too. No account, no cloud saving, no telemetry.
 [![Licence: Apache-2.0 + Commons Clause](https://img.shields.io/badge/licence-Apache--2.0%20%2B%20Commons%20Clause-blue)](LICENSE)
 [![Platforms: macOS, Windows, Linux](https://img.shields.io/badge/platforms-macOS%20%7C%20Windows%20%7C%20Linux-lightgrey)](#install-a-release)
 [![Discussions](https://img.shields.io/github/discussions/astrocodelp/openstellarfirm?label=discussions)](https://github.com/astrocodelp/openstellarfirm/discussions)
+[![M8ven Score](https://m8ven.ai/badge/mcp/astrocodelp-openstellarfirm-69s23s?v=aea56e56fdc407dd5434ff464e436a64)](https://m8ven.ai/mcp/astrocodelp-openstellarfirm-69s23s?s=readme)
 
 <img src="docs/screenshot.png" width="900" alt="OpenStellarFirm in dark mode: a Researcher assistant's chat with a two-day Lisbon plan ending in a table of rough costs, and the sidebar listing four assistants.">
 
