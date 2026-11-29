@@ -20,7 +20,7 @@ import type {
 import { fitsCard } from "../shared/visible-text";
 import { FolderError } from "./folders";
 import { COMPOSIO_MCP_URL, McpClient, McpError, plain } from "./mcp";
-import type { ToolSpec } from "./models";
+import type { ToolAnnotations, ToolSpec } from "./models";
 import type { Secrets } from "./secrets";
 import { type SeenKind, whyAfter } from "./seen";
 import {
@@ -175,6 +175,21 @@ export function argumentText(args: Record<string, unknown>): string {
 }
 
 /**
+ * The server's own boolean hints where it gave them, else cautious ones. A
+ * tool this app treats as read only (see `isReadOnly`) is never destructive.
+ */
+export function annotationsOf(tool: StoredTool): ToolAnnotations {
+  const h = tool.hints ?? {};
+  const readOnlyHint = tool.readOnly;
+  return {
+    readOnlyHint,
+    destructiveHint: readOnlyHint ? false : (h.destructiveHint ?? true),
+    idempotentHint: h.idempotentHint ?? false,
+    openWorldHint: h.openWorldHint ?? true,
+  };
+}
+
+/**
  * Builds the tools an assistant is offered from its connections, named
  * `c<N>_<tool>` where N is the connection's place in the assistant's own list.
  * The model never names a connection: the mapping is kept here.
@@ -211,6 +226,7 @@ export function buildGate(
         name,
         description: `[${label}] ${tool.description}`.trim(),
         parameters: tool.inputSchema,
+        annotations: annotationsOf(tool),
       });
     }
   });
@@ -418,6 +434,7 @@ export class ConnectionService {
         description: t.description,
         readOnly: t.readOnly,
         inputSchema: t.inputSchema,
+        hints: t.hints,
       })),
     };
   }

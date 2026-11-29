@@ -50,11 +50,23 @@ const xy = {
 export const COMPUTER_TOOLS: ToolSpec[] = [
   {
     name: COMPUTER_SCREENSHOT,
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     description: `Take a picture of your own computer's screen (${SCREEN_WIDTH} × ${SCREEN_HEIGHT}). Look before you click, and again after, to see what happened.`,
     parameters: { type: "object", properties: {} },
   },
   {
     name: "computer_click",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description: "Click at a point on your computer's screen.",
     parameters: {
       type: "object",
@@ -72,6 +84,12 @@ export const COMPUTER_TOOLS: ToolSpec[] = [
   },
   {
     name: "computer_type",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description:
       "Type text where the cursor is on your computer, as if on a keyboard. A new line presses Enter.",
     parameters: {
@@ -84,6 +102,12 @@ export const COMPUTER_TOOLS: ToolSpec[] = [
   },
   {
     name: "computer_key",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description:
       "Press one key or one combination on your computer, such as Enter, Tab, Escape, Backspace, Up, F5, ctrl+c or ctrl+shift+t.",
     parameters: {
@@ -96,6 +120,12 @@ export const COMPUTER_TOOLS: ToolSpec[] = [
   },
   {
     name: "computer_scroll",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description: "Scroll at a point on your computer's screen.",
     parameters: {
       type: "object",
@@ -112,6 +142,12 @@ export const COMPUTER_TOOLS: ToolSpec[] = [
   },
   {
     name: "computer_run",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
     description: `Run one shell command (bash) on your computer, in your home folder, and get its output. It ends after the time limit. To open a program on the screen and leave it open, run: open-app <program>, such as open-app xterm. To open a web page, run: open-app firefox-esr <address>; it opens a tab when Firefox is already open. open-app returns once the window shows.`,
     parameters: {
       type: "object",
@@ -127,6 +163,12 @@ export const COMPUTER_TOOLS: ToolSpec[] = [
   },
   {
     name: COMPUTER_COPY_OUT,
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description:
       "Copy a file from your computer to the exchange folder the person can open. With save_to, also save it as a new file in one of the person's folders: they are asked first, and nothing there is ever replaced.",
     parameters: {

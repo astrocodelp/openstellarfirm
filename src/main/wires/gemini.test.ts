@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assistantTurn, listModels, ModelError, streamTurn } from "../models";
-import { collect, type Seen, spy, stream } from "./testing";
+import { collect, READ_ONLY_HINTS, type Seen, spy, stream } from "./testing";
 
 const chunk = (...parts: unknown[]) =>
   `data: ${JSON.stringify({ candidates: [{ content: { role: "model", parts } }] })}\r\n\r\n`;
@@ -79,11 +79,13 @@ describe("gemini wire", () => {
               additionalProperties: false,
               properties: { path: { type: "string" } },
             },
+            annotations: READ_ONLY_HINTS,
           },
           {
             name: "find_files",
             description: "d",
             parameters: { type: "object", properties: {} },
+            annotations: READ_ONLY_HINTS,
           },
         ],
         messages: [

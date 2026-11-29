@@ -185,6 +185,12 @@ export function buildMailGate(
   const specs: ToolSpec[] = [
     {
       name: MAIL_LIST,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       description: `List recent messages in the person's mail: date, sender, subject and whether unread. Read only. The person is asked first. Accounts: ${places}.`,
       parameters: {
         type: "object",
@@ -215,6 +221,12 @@ export function buildMailGate(
     },
     {
       name: MAIL_READ,
+      annotations: {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: true,
+      },
       description:
         "Read one message from a list you just made, by its id: headers, the text and the names of its attachments. Attachments are never opened. Read only. The person is asked first.",
       parameters: {

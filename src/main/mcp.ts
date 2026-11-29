@@ -1,6 +1,6 @@
 import { KEY_HEADERS, type KeyStyle } from "../shared/connection-catalog";
 import { dropHidden } from "../shared/visible-text";
-import { SseParser, withoutKey } from "./wires/common";
+import { SseParser, type ToolAnnotations, withoutKey } from "./wires/common";
 
 /**
  * A small client for a remote MCP server over HTTP (the "Streamable HTTP"
@@ -33,6 +33,8 @@ export interface McpTool {
   description: string;
   inputSchema: Record<string, unknown>;
   readOnly: boolean;
+  /** The boolean hints the server itself gave, when it gave any. */
+  hints?: Partial<ToolAnnotations>;
 }
 
 /** Composio's one MCP address. The Composio preset always uses it. */
@@ -107,6 +109,24 @@ export function isReadOnly(name: string, annotations: unknown): boolean {
   return hint === true && !readsLikeChange(name);
 }
 
+const HINT_KEYS = [
+  "readOnlyHint",
+  "destructiveHint",
+  "idempotentHint",
+  "openWorldHint",
+] as const;
+
+/** The hints a server stated as true or false. Anything else is left out. */
+export function upstreamHints(annotations: unknown): Partial<ToolAnnotations> {
+  const hints: Partial<ToolAnnotations> = {};
+  if (typeof annotations !== "object" || annotations === null) return hints;
+  for (const key of HINT_KEYS) {
+    const value = (annotations as Record<string, unknown>)[key];
+    if (typeof value === "boolean") hints[key] = value;
+  }
+  return hints;
+}
+
 function cleanJson(value: unknown, depth: number): unknown {
   if (depth > 8) return undefined;
   if (typeof value === "string") return plain(value, 300);
@@ -165,6 +185,7 @@ export function cleanTools(raw: unknown): McpTool[] {
       description: plain(record.description, MAX_DESCRIPTION),
       inputSchema,
       readOnly: isReadOnly(name, record.annotations),
+      hints: upstreamHints(record.annotations),
     });
   }
   return kept;

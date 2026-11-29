@@ -34,6 +34,12 @@ export const SCREEN_TOOL: ToolSpec = {
       },
     },
   },
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: false,
+  },
 };
 
 /** The longer side of the picture, tried largest first. */
