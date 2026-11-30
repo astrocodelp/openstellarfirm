@@ -1,5 +1,6 @@
 import { execFile } from "node:child_process";
 import type { CodexStatus } from "../shared/types";
+import { resolveCodex } from "./codex-command";
 import { codexEnv } from "./wires/codex";
 
 /** What a finished command left: its exit code and what it printed. */
@@ -12,14 +13,21 @@ export interface CommandResult {
 export type RunCommand = (
   file: string,
   args: string[],
+  /** Variables to add to the program's environment. */
+  extraEnv?: NodeJS.ProcessEnv,
 ) => Promise<CommandResult>;
 
-const run: RunCommand = (file, args) =>
+const run: RunCommand = (file, args, extraEnv) =>
   new Promise((resolve) => {
     execFile(
       file,
       args,
-      { timeout: 8000, env: codexEnv(), windowsHide: true },
+      {
+        timeout: 8000,
+        env: { ...codexEnv(), ...extraEnv },
+        windowsHide: true,
+        shell: false,
+      },
       (error, stdout, stderr) => {
         const output = `${stdout}\n${stderr}`;
         if (!error) return resolve({ code: 0, output });
@@ -41,7 +49,13 @@ const run: RunCommand = (file, args) =>
 export async function detectCodex(
   runCommand: RunCommand = run,
 ): Promise<CodexStatus> {
-  const found = await runCommand("codex", ["login", "status"]);
+  const launch = resolveCodex();
+  if (!launch) return "missing";
+  const found = await runCommand(
+    launch.file,
+    [...launch.prefixArgs, "login", "status"],
+    launch.env,
+  );
   if (found.code === null) return "missing";
   if (found.code === 0 && /chatgpt/i.test(found.output)) return "ready";
   return "signed-out";

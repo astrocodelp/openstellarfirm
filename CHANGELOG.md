@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Fixed
+
+- The ChatGPT plan (Codex) source now starts on Windows, where npm installs `codex` as a `codex.cmd`
+  batch shim that Node cannot run without a shell. One helper (`src/main/codex-command.ts`) used
+  by both the wire and the Models check uses a `codex.exe` on the PATH as it is, or reads the
+  shim, never runs it, and starts its `node` and `codex.js` directly with an argument list. No
+  shell is involved and macOS and Linux are unchanged.
+
 ### Added
 
 - A "ChatGPT plan (Codex)" model source: chat with OpenAI models on your own ChatGPT plan by

@@ -15,6 +15,7 @@ import { spawn } from "node:child_process";
 import { mkdtemp, rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { resolveCodex } from "../codex-command";
 import {
   type ModelCall,
   ModelError,
@@ -153,12 +154,18 @@ export async function* streamCodex(call: ModelCall): AsyncGenerator<TurnEvent> {
   if (call.signal?.aborted) throw new ModelError("Stopped.");
   const dir = await mkdtemp(join(tmpdir(), "osf-codex-"));
   try {
+    const launch = resolveCodex();
+    if (!launch) {
+      throw new ModelError(
+        "Codex is not installed here. Install OpenAI's Codex, then run codex login.",
+      );
+    }
     const child = (call.spawnImpl ?? spawn)(
-      "codex",
-      codexArgs(dir, call.model),
+      launch.file,
+      [...launch.prefixArgs, ...codexArgs(dir, call.model)],
       {
         cwd: dir,
-        env: codexEnv(),
+        env: { ...codexEnv(), ...launch.env },
         stdio: ["pipe", "pipe", "pipe"],
         shell: false,
         windowsHide: true,
