@@ -91,6 +91,7 @@ import {
   scheduleChecks,
   updateNotice,
 } from "./checks";
+import { detectCodex } from "./codex-detect";
 import { createComputers, registerComputer } from "./computer/ipc";
 import type { ComputerService } from "./computer/service";
 import { computerGate, MAX_COMPUTER_TURNS } from "./computer/tools";
@@ -1555,6 +1556,7 @@ function register(window: BrowserWindow): void {
     withKey(store.setSourceModel(str(id, 100), str(model, 200))),
   );
   handle(IPC.detectLocal, () => detectLocal());
+  handle(IPC.detectCodex, () => detectCodex());
   handle(IPC.setSettings, (_e, patch: Partial<Settings>) => {
     const wasChecking = store.settings().checkUpdates;
     const next = store.setSettings(patch);

@@ -7,6 +7,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- A "ChatGPT plan (Codex)" model source: chat with OpenAI models on your own ChatGPT plan by
+  running OpenAI's own `codex` program, already signed in on this computer (`codex login`). The
+  app starts `codex exec --json --ephemeral --sandbox read-only` per answer in a fresh empty
+  temporary folder (removed afterwards), with `OPENAI_API_KEY` and `CODEX_API_KEY` taken out of its
+  environment, and reads only its JSON lines. It never calls ChatGPT's private services and never
+  reads, copies or keeps your Codex sign-in. The Models screen checks `codex login status` and
+  shows a short how-to when Codex is missing or signed out. The source cannot call tools, so the app
+  asks for them in writing. Not yet tried against a real Codex install: its output and
+  `codex login status` wording were written from its documentation.
+
 ## [0.2.0] - 2026-11-23
 
 Desk pets, Alibaba Qwen as a model provider, an in-app update notice, and tighter release scripts. These builds are not signed yet: see the README's [Install a release](README.md#install-a-release) for how to open them and check their sums.

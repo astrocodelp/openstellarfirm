@@ -101,6 +101,8 @@ export interface ModelCall {
   tools?: ToolSpec[];
   signal?: AbortSignal;
   fetchImpl?: typeof fetch;
+  /** For tests: stands in for starting the `codex` program. */
+  spawnImpl?: typeof import("node:child_process").spawn;
 }
 
 export interface ListInput {

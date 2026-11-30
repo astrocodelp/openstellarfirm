@@ -32,8 +32,9 @@ sha256sum -c SHA256SUMS.txt --ignore-missing           # Linux
 Get-FileHash .\OpenStellarFirm-0.1.0-win-x64.exe -Algorithm SHA256
 ```
 
-**Works with** Ollama, LM Studio, OpenAI, Claude, Gemini, OpenRouter, any
-OpenAI-compatible address, and remote MCP servers.
+**Works with** Ollama, LM Studio, OpenAI, Claude, Gemini, OpenRouter, your
+ChatGPT plan through OpenAI's own Codex, any OpenAI-compatible address, and
+remote MCP servers.
 
 ## What it is
 
@@ -112,7 +113,14 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   Alibaba Cloud (Qwen), Groq, Cerebras, NVIDIA, Together AI, Hugging Face, OpenRouter, Requesty,
   Vercel AI Gateway, LLM API, Ironlane, OrcaRouter, Azure OpenAI, Amazon
   Bedrock, a LiteLLM gateway, or any OpenAI-compatible address. An assistant
-  can have a model of its own. Google Vertex AI is not supported: it signs in
+  can have a model of its own. **Your ChatGPT plan** works too, through
+  OpenAI's own `codex` program: install it, run `codex login`, then pick
+  "ChatGPT plan (Codex)". The app runs `codex exec` for each answer in an
+  empty temporary folder with a read-only sandbox, takes any API key out of its
+  environment, and never calls ChatGPT's private services or reads, copies or
+  keeps your Codex sign-in. That source cannot call the app's tools itself, so
+  the app asks for them in writing. It runs on your plan and OpenAI's limits,
+  and OpenAI's terms decide what is allowed. Google Vertex AI is not supported: it signs in
   with a service account, not a key.
 - **Chat that streams**, with Stop. Each assistant keeps its own chat.
   Answers are written in Markdown where it helps (headings, lists, tables,

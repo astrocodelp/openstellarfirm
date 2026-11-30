@@ -1,4 +1,4 @@
-import { presetOf } from "./catalog";
+import { CODEX_ADDRESS, presetOf } from "./catalog";
 import { checkEndpoint } from "./endpoint";
 import type { PresetId } from "./types";
 
@@ -73,6 +73,8 @@ export function resolveAddress(
   switch (preset.address) {
     case "fixed":
       return checkEndpoint(preset.baseUrl);
+    case "program":
+      return CODEX_ADDRESS;
     case "own":
       return checkEndpoint(input.baseUrl ?? "");
     case "azure":

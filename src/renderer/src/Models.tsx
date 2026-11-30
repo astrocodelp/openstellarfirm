@@ -4,6 +4,7 @@ import { PRESET_GROUPS, PRESETS, presetOf } from "../../shared/catalog";
 import { noKeychainNote } from "../../shared/keychain";
 import type {
   AppState,
+  CodexStatus,
   ModelInfo,
   ModelList,
   ModelPick,
@@ -65,6 +66,8 @@ export function SourceForm({
   const [error, setError] = useState("");
   /** Why the last look for models failed, said under the model's box. */
   const [lookError, setLookError] = useState("");
+  /** Whether Codex is here and signed in, asked only when its source is picked. */
+  const [codex, setCodex] = useState<CodexStatus | "checking">("checking");
   const preset = presetOf(presetId);
   const own = preset.address === "own";
   /** The model picked to start with, while it is still the one chosen. */
@@ -72,8 +75,22 @@ export function SourceForm({
     initialPick && presetId === initialPreset && model === initialPick.model
       ? initialPick
       : undefined;
-  const takesKey = !preset.local;
+  const program = preset.address === "program";
+  const takesKey = !preset.local && !program;
   const models = list?.models ?? [];
+
+  useEffect(() => {
+    if (presetOf(presetId).address !== "program") return;
+    let current = true;
+    setCodex("checking");
+    api
+      .detectCodex()
+      .then((status) => current && setCodex(status))
+      .catch(() => current && setCodex("missing"));
+    return () => {
+      current = false;
+    };
+  }, [presetId]);
 
   function pick(next: PresetId) {
     setPresetId(next);
@@ -213,6 +230,29 @@ export function SourceForm({
         </label>
       ) : null}
 
+      {program ? (
+        <div className="field" id={`${ids}-codex`} role="status">
+          {codex === "checking" ? (
+            <span className="faint">Looking for Codex on this computer…</span>
+          ) : codex === "ready" ? (
+            <OkLine>Codex is here and signed in with a ChatGPT plan</OkLine>
+          ) : (
+            <>
+              <span className="faint">
+                {codex === "missing"
+                  ? "Codex was not found on this computer."
+                  : "Codex is here, but not signed in with a ChatGPT plan."}
+              </span>
+              <span className="faint">
+                Install OpenAI's Codex if you need it, run codex login in a
+                terminal, then open this page again.
+              </span>
+            </>
+          )}
+          {preset.risk ? <span className="faint">{preset.risk}</span> : null}
+        </div>
+      ) : null}
+
       {takesKey ? (
         <label className="field">
           <span className="field-label" id={`${ids}-key`}>
@@ -294,7 +334,9 @@ export function SourceForm({
         <button
           type="submit"
           className="btn btn-primary"
-          disabled={busy !== "" || !model.trim()}
+          disabled={
+            busy !== "" || !model.trim() || (program && codex !== "ready")
+          }
           aria-describedby={error ? `${ids}-error` : undefined}
         >
           {busy === "save" ? "Saving…" : submitLabel}

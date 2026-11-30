@@ -587,6 +587,7 @@ function preview(): OpenApi {
       return next;
     },
     detectLocal: async () => ({ ollama: null, lmstudio: null }),
+    detectCodex: async () => "missing",
     setSettings: async (patch) => {
       state.settings = { ...state.settings, ...patch };
       return state.settings;

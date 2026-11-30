@@ -70,7 +70,11 @@ describe("the preset catalog", () => {
   it("needs a key everywhere except on this computer and at your own address", () => {
     for (const preset of PRESETS) {
       expect(preset.needsKey, preset.id).toBe(
-        !(preset.local || preset.address === "own"),
+        !(
+          preset.local ||
+          preset.address === "own" ||
+          preset.address === "program"
+        ),
       );
     }
   });
@@ -157,5 +161,20 @@ describe("your own address", () => {
       resolveAddress("litellm", { baseUrl: "http://gw.example.com" }),
     ).toThrow(/https/);
     expect(() => resolveAddress("litellm", {})).toThrow();
+  });
+});
+
+describe("the ChatGPT plan source", () => {
+  it("runs a program on this computer, with no address or key and no tools", () => {
+    const preset = presetOf("chatgpt-plan");
+    expect(preset.wire).toBe("codex-cli");
+    expect(preset.address).toBe("program");
+    expect(preset.needsKey).toBe(false);
+    expect(preset.noTools).toBe(true);
+    expect(preset.lists).toBe(false);
+    expect(preset.risk).toMatch(/OpenAI's terms/);
+    expect(
+      resolveAddress("chatgpt-plan", { baseUrl: "https://evil.example.com" }),
+    ).toBe("codex://chatgpt-plan");
   });
 });

@@ -11,6 +11,7 @@
 
 import type { ModelInfo, Wire } from "../shared/types";
 import { listAnthropic, streamAnthropic } from "./wires/anthropic";
+import { streamCodex } from "./wires/codex";
 import type {
   ListInput,
   ModelCall,
@@ -56,6 +57,7 @@ export function streamTurn(call: ModelCall): AsyncGenerator<TurnEvent> {
   const wire: Wire = call.wire ?? "openai";
   if (wire === "anthropic") return streamAnthropic(call);
   if (wire === "gemini") return streamGemini(call);
+  if (wire === "codex-cli") return streamCodex(call);
   return streamOpenAi(call);
 }
 
@@ -65,6 +67,7 @@ export function listModelInfo(
 ): Promise<ModelInfo[]> {
   if (input.wire === "anthropic") return listAnthropic(input);
   if (input.wire === "gemini") return listGemini(input);
+  if (input.wire === "codex-cli") return Promise.resolve([]);
   return listOpenAi(input);
 }
 

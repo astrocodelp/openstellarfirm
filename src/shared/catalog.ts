@@ -147,7 +147,10 @@ export type KeyHeader = "bearer" | "api-key";
  * "bedrock" are built from one checked part the person types; "own" is the
  * person's own address.
  */
-export type AddressRule = "fixed" | "azure" | "bedrock" | "own";
+export type AddressRule = "fixed" | "azure" | "bedrock" | "own" | "program";
+
+/** The stand-in address a model that runs through a program on this computer has. */
+export const CODEX_ADDRESS = "codex://chatgpt-plan";
 
 export interface Preset {
   id: PresetId;
@@ -176,6 +179,13 @@ export interface Preset {
    * list (of models the account can deploy) may not hold the name to use.
    */
   deployments?: boolean;
+  /**
+   * True when the model cannot be offered tools: the app then asks for them
+   * in writing, the way it does for any model that cannot call tools.
+   */
+  noTools?: boolean;
+  /** A plain risk note shown under the source's form. */
+  risk?: string;
   /** One plain line: where to get a key, and anything to know. */
   note: string;
 }
@@ -288,6 +298,24 @@ export const PRESETS: Preset[] = [
         { id: "qwen3.7-plus" },
         { id: "qwen3.8-flash" },
       ],
+    },
+  ),
+  // OpenAI's own `codex` program, signed in on this computer with a ChatGPT
+  // plan. No address and no key: the app runs the program and never reads its
+  // sign-in. "default" leaves the model to Codex; the ids are examples only.
+  hosted(
+    "chatgpt-plan",
+    "ChatGPT plan (Codex)",
+    "makers",
+    CODEX_ADDRESS,
+    "Runs OpenAI's own Codex program on this computer, signed in with your ChatGPT plan.",
+    {
+      address: "program",
+      wire: "codex-cli",
+      needsKey: false,
+      noTools: true,
+      risk: "It runs on your own ChatGPT plan and OpenAI's limits for it. OpenAI's terms decide what is allowed, so read them before you rely on it.",
+      suggested: [{ id: "default" }, { id: "gpt-5-codex" }, { id: "gpt-5" }],
     },
   ),
   hosted(

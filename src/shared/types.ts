@@ -64,6 +64,7 @@ export const PRESET_IDS = [
   "xai",
   "deepseek",
   "alibaba",
+  "chatgpt-plan",
   "groq",
   "cerebras",
   "nvidia",
@@ -86,7 +87,7 @@ export type PresetId = (typeof PRESET_IDS)[number];
  * process; the page never sends one. A source saved before this existed
  * has none, and reads as "openai".
  */
-export type Wire = "openai" | "anthropic" | "gemini";
+export type Wire = "openai" | "anthropic" | "gemini" | "codex-cli";
 
 export interface Assistant {
   id: string;
@@ -452,6 +453,12 @@ export interface AppState {
   dataDir: string;
 }
 
+/**
+ * What this computer says about OpenAI's own `codex` program. Read by running
+ * `codex login status`; the sign-in itself is never read or kept by the app.
+ */
+export type CodexStatus = "ready" | "signed-out" | "missing";
+
 export interface LocalModels {
   ollama: string[] | null;
   lmstudio: string[] | null;
@@ -653,6 +660,8 @@ export interface OpenApi {
   /** Changes only the model a saved source uses. */
   setSourceModel(id: string, model: string): Promise<ModelSource>;
   detectLocal(): Promise<LocalModels>;
+  /** Whether `codex` is installed here and signed in with a ChatGPT plan. */
+  detectCodex(): Promise<CodexStatus>;
   setSettings(patch: Partial<Settings>): Promise<Settings>;
   /**
    * Opens stellarfirm.ai in the person's browser. "copy" carries one
@@ -881,6 +890,7 @@ export const IPC = {
   checkSource: "source:check",
   setSourceModel: "source:model",
   detectLocal: "source:detect",
+  detectCodex: "source:detect-codex",
   setSettings: "settings:set",
   openCloud: "cloud:open",
   openLink: "link:open",
