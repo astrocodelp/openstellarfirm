@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assistantTurn, listModels, ModelError, streamTurn } from "../models";
-import { collect, type Seen, spy, stream } from "./testing";
+import { collect, READ_ONLY_HINTS, type Seen, spy, stream } from "./testing";
 
 const ev = (data: unknown) => `data: ${JSON.stringify(data)}\n\n`;
 const textDelta = (text: string, index = 0) =>
@@ -100,6 +100,7 @@ describe("anthropic wire", () => {
             name: "read_file",
             description: "d",
             parameters: { type: "object" },
+            annotations: READ_ONLY_HINTS,
           },
         ],
         messages: [

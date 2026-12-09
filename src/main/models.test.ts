@@ -7,6 +7,7 @@ import {
   streamTurn,
   type TurnEvent,
 } from "./models";
+import { READ_ONLY_HINTS } from "./wires/testing";
 
 /** A fake model service. No test here touches the network. */
 function sse(chunks: string[], status = 200): typeof fetch {
@@ -108,11 +109,17 @@ describe("streamTurn", () => {
         ...call,
         fetchImpl,
         tools: [
-          { name: "t", description: "d", parameters: { type: "object" } },
+          {
+            name: "t",
+            description: "d",
+            parameters: { type: "object" },
+            annotations: READ_ONLY_HINTS,
+          },
         ],
       }),
     );
     expect(JSON.parse(bodies[0] ?? "{}")).not.toHaveProperty("tools");
+    expect(bodies[1]).not.toContain("annotations");
     expect(JSON.parse(bodies[1] ?? "{}").tools).toEqual([
       {
         type: "function",

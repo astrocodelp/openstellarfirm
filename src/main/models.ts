@@ -27,6 +27,7 @@ export {
   type ModelCall,
   ModelError,
   SseParser,
+  type ToolAnnotations,
   type ToolCall,
   type ToolSpec,
   type TurnEvent,

@@ -199,6 +199,12 @@ export const REMEMBER_TOOL: ToolSpec = {
     },
     required: ["note"],
   },
+  annotations: {
+    readOnlyHint: false,
+    destructiveHint: false,
+    idempotentHint: false,
+    openWorldHint: false,
+  },
 };
 
 export const REMEMBER_AFTER_OUTSIDE =

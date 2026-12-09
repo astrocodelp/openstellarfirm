@@ -66,11 +66,27 @@ export type WireMessage =
       image?: ImagePart;
     };
 
+/**
+ * MCP tool hints, stated as explicit booleans. They describe a tool to
+ * directories and clients; they are never sent to model providers.
+ */
+export interface ToolAnnotations {
+  /** The tool changes nothing. */
+  readOnlyHint: boolean;
+  /** The tool can delete, overwrite or otherwise irreversibly change things. */
+  destructiveHint: boolean;
+  /** Repeating a call with the same arguments has no further effect. */
+  idempotentHint: boolean;
+  /** The tool reaches entities outside the person's own machine and folders. */
+  openWorldHint: boolean;
+}
+
 export interface ToolSpec {
   name: string;
   description: string;
   /** A JSON Schema object for the arguments. */
   parameters: Record<string, unknown>;
+  annotations: ToolAnnotations;
 }
 
 export interface ModelCall {

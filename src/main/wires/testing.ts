@@ -1,5 +1,13 @@
 /** Shared helpers for the wire tests. Nothing here touches the network. */
-import type { TurnEvent } from "./common";
+import type { ToolAnnotations, TurnEvent } from "./common";
+
+/** Hints for a test tool that only reads. */
+export const READ_ONLY_HINTS: ToolAnnotations = {
+  readOnlyHint: true,
+  destructiveHint: false,
+  idempotentHint: true,
+  openWorldHint: false,
+};
 
 /** A fake model service that answers with these chunks, then closes. */
 export function stream(chunks: string[], status = 200): typeof fetch {

@@ -97,6 +97,12 @@ export function buildTeam(
       },
       required: ["assistant", "question"],
     },
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: true,
+      idempotentHint: false,
+      openWorldHint: true,
+    },
   };
   return {
     spec,

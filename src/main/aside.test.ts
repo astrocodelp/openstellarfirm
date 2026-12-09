@@ -433,6 +433,19 @@ describe("the Aside gate", () => {
     ]);
   });
 
+  it("marks only the two reads as read only", () => {
+    const hints = Object.fromEntries(
+      gate().gate.specs.map((s) => [s.name, s.annotations]),
+    );
+    expect(hints.aside_browser_profiles?.readOnlyHint).toBe(true);
+    expect(hints.aside_memory_search?.destructiveHint).toBe(false);
+    expect(hints.aside_exec).toMatchObject({
+      readOnlyHint: false,
+      destructiveHint: true,
+    });
+    expect(hints.aside_repl?.readOnlyHint).toBe(false);
+  });
+
   it("runs the two reads without a card", () => {
     const { gate: g } = gate();
     expect(g.plan("aside_browser_profiles", "{}", false).ask).toBeUndefined();

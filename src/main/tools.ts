@@ -59,6 +59,12 @@ const text = { type: "string" } as const;
 const FOLDER_TOOLS: ToolSpec[] = [
   {
     name: "list_folder",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     description:
       "List what is in a folder. With no path, lists the folders you may use.",
     parameters: {
@@ -70,6 +76,12 @@ const FOLDER_TOOLS: ToolSpec[] = [
   },
   {
     name: "read_file",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     description: "Read a text file.",
     parameters: {
       type: "object",
@@ -81,6 +93,12 @@ const FOLDER_TOOLS: ToolSpec[] = [
   },
   {
     name: "find_files",
+    annotations: {
+      readOnlyHint: true,
+      destructiveHint: false,
+      idempotentHint: true,
+      openWorldHint: false,
+    },
     description: "Find files and folders whose name contains some text.",
     parameters: {
       type: "object",
@@ -92,6 +110,12 @@ const FOLDER_TOOLS: ToolSpec[] = [
   },
   {
     name: "save_new_file",
+    annotations: {
+      readOnlyHint: false,
+      destructiveHint: false,
+      idempotentHint: false,
+      openWorldHint: false,
+    },
     description:
       "Save text as a new file. It never replaces a file: if the name is taken, pick another.",
     parameters: {
@@ -110,6 +134,12 @@ const FOLDER_TOOLS: ToolSpec[] = [
 
 const WEB_TOOL: ToolSpec = {
   name: "read_web_page",
+  annotations: {
+    readOnlyHint: true,
+    destructiveHint: false,
+    idempotentHint: true,
+    openWorldHint: true,
+  },
   description:
     "Read a public web page as text, by its full https address. The person is asked first for a site that has not been allowed.",
   parameters: {

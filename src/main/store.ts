@@ -67,6 +67,7 @@ import {
   removeAssistantFiles,
   removeFiles,
 } from "./attachments";
+import type { ToolAnnotations } from "./wires/common";
 
 /** Everything the app keeps, in plain JSON files in its own data folder. */
 
@@ -75,6 +76,8 @@ type StoredSource = Omit<ModelSource, "hasKey">;
 /** A tool as the server described it. The schema stays here, never in the page. */
 export interface StoredTool extends ConnectionTool {
   inputSchema: Record<string, unknown>;
+  /** The boolean hints the server gave. Missing in a file saved before hints. */
+  hints?: Partial<ToolAnnotations>;
 }
 
 export interface StoredConnection

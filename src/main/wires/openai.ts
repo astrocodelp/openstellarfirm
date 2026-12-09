@@ -173,7 +173,11 @@ export async function* streamOpenAi(
           ? {
               tools: tools.map((tool) => ({
                 type: "function",
-                function: tool,
+                function: {
+                  name: tool.name,
+                  description: tool.description,
+                  parameters: tool.parameters,
+                },
               })),
             }
           : {}),

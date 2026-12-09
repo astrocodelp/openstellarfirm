@@ -21,7 +21,7 @@ import {
   plain,
   resultText,
 } from "./mcp";
-import type { ToolSpec } from "./models";
+import type { ToolAnnotations, ToolSpec } from "./models";
 import { type SeenKind, whyAfter } from "./seen";
 import type { PlannedCall } from "./tools";
 
@@ -375,6 +375,26 @@ function takesAgent(tool: McpTool): boolean {
   );
 }
 
+/**
+ * Aside lists no hints, so they follow the rule here: the two reads only
+ * read; anything else may change things on the person's sites.
+ */
+export function asideAnnotations(tool: string): ToolAnnotations {
+  return ASIDE_READS.has(tool)
+    ? {
+        readOnlyHint: true,
+        destructiveHint: false,
+        idempotentHint: true,
+        openWorldHint: false,
+      }
+    : {
+        readOnlyHint: false,
+        destructiveHint: true,
+        idempotentHint: false,
+        openWorldHint: true,
+      };
+}
+
 function actWhy(tool: string): string {
   if (tool === "exec")
     return "Aside's browser agent would act on your logged-in sites as you. It asks every time.";
@@ -404,6 +424,7 @@ export function buildAsideGate(
       description:
         `[${ASIDE_LABEL}] ${tool.description}${asks ? " The person approves each call." : ""}`.trim(),
       parameters: tool.inputSchema,
+      annotations: asideAnnotations(tool.name),
     });
   }
   if (specs.length === 0) return undefined;

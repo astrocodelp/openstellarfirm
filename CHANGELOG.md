@@ -16,6 +16,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `memory_search` run on their own; `exec` and `repl` ask for Approve every time with every
   argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
   `docs/ASIDE.md`.
+
+## [0.2.0] - 2026-11-23
+
+Desk pets, Alibaba Qwen as a model provider, an in-app update notice, and tighter release scripts. These builds are not signed yet: see the README's [Install a release](README.md#install-a-release) for how to open them and check their sums.
+
+### Added
+
+- Alibaba Cloud (Qwen) as a model provider, with your own Model Studio key. It uses Model
+  Studio's international address (its Singapore region), so the key must be made in that
+  region. Pick a suggested model or type its name, such as `qwen4-max`.
 - A GitHub Actions release workflow (`.github/workflows/release.yml`), ported from pull request
   #6 onto the current history: a `vX.Y.Z` or `vX.Y.Z-rc.N` tag builds the macOS and Windows
   installers on GitHub's runners and publishes the release, with `SHA256SUMS.txt` and the
@@ -352,5 +362,6 @@ product name was set used `~/.config/openstellarfirm`.
   scripts pin their build images by digest, and a release build runs only in
   a Fly app named for it (there is no default).
 
-[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/astrocodelp/openstellarfirm/releases/tag/v0.1.0
