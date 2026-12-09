@@ -607,6 +607,17 @@ function preview(): OpenApi {
     ...previewMemory(chats),
     checkNow: async () => {},
     checkForUpdate: async () => ({ status: "current" }),
+    asideStatus: async () =>
+      state.settings.aside?.on
+        ? {
+            state: "missing",
+            message:
+              "The browser preview cannot look for Aside. Run the app to check.",
+          }
+        : {
+            state: "off",
+            message: "Aside is off. Turn it on to let assistants use it.",
+          },
     dismissUpdate: async () => state.settings,
     searchChats: async (query) =>
       searchChats(

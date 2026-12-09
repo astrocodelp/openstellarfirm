@@ -43,6 +43,20 @@ function withNotes() {
 }
 
 describe("notes in a backup", () => {
+  it("redacts saved credentials and recognizable tokens without changing the original messages", () => {
+    const { store, memory, scout } = withNotes();
+    const key = "test-42";
+    const token = `sk-proj-${"a".repeat(30)}`;
+    store.appendMessage(scout.id, "user", `Pasted ${key} and ${token}`);
+    memory.add(scout.id, `Use the label ${key}`);
+    const backup = buildBackup(store, true, new Date(), memory, [key]);
+    expect(backup.chats?.["0"]?.at(-1)?.text).toBe(
+      "Pasted [key hidden] and [key hidden]",
+    );
+    expect(backup.memory?.["0"]?.notes).toContain("Use the label [key hidden]");
+    expect(store.messages(scout.id).at(-1)?.text).toContain(key);
+  });
+
   it("travel only when chats are in the file too", () => {
     const { store, memory } = withNotes();
     const without = JSON.stringify(

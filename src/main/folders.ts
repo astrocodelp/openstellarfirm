@@ -1,12 +1,6 @@
-import {
-  mkdir,
-  open,
-  readdir,
-  realpath,
-  stat,
-  writeFile,
-} from "node:fs/promises";
+import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
+import { folderOperation } from "./folder-handle";
 
 /**
  * The folder tools: what an assistant can do in the folders the person picked.
@@ -56,7 +50,6 @@ const READABLE_DOT_NAMES = new Set([
   ".editorconfig",
 ]);
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
-const MAX_READ_BYTES = 1024 * 1024;
 const MAX_READ_CHARS = 60_000;
 const MAX_WRITE_CHARS = 512 * 1024;
 const MAX_WRITE_BYTES = 25 * 1024 * 1024;
@@ -179,13 +172,25 @@ async function existing(at: Located): Promise<string> {
     throw new FolderError(`Nothing is there: ${at.shown}`);
   }
   checkReal(realRoot, real);
-  return real;
+  return relative(realRoot, real);
 }
 
 function size(bytes: number): string {
   if (bytes < 1024) return `${bytes} B`;
   if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} kB`;
   return `${(bytes / 1024 / 1024).toFixed(1)} MB`;
+}
+
+interface FolderEntry {
+  name: string;
+  directory?: boolean;
+  link?: boolean;
+  size: number;
+}
+
+async function entriesAt(root: string, path: string): Promise<FolderEntry[]> {
+  const data = await folderOperation("list", root, path);
+  return JSON.parse(data.toString("utf8")) as FolderEntry[];
 }
 
 export async function listFolder(
@@ -200,9 +205,9 @@ export async function listFolder(
   }
   const at = locate(folders, modelPath);
   const real = await existing(at);
-  let entries: import("node:fs").Dirent[];
+  let entries: FolderEntry[];
   try {
-    entries = await readdir(real, { withFileTypes: true });
+    entries = await entriesAt(at.root, real);
   } catch {
     throw new FolderError(`That is a file, not a folder: ${at.shown}`);
   }
@@ -210,12 +215,12 @@ export async function listFolder(
     .filter((entry) => !isHiddenName(entry.name))
     .sort((a, b) => a.name.localeCompare(b.name))
     .slice(0, 200);
-  const lines = await Promise.all(
-    shown.map(async (entry) => {
-      if (entry.isDirectory()) return `${entry.name}/ (folder)`;
-      const info = await stat(join(real, entry.name)).catch(() => null);
-      return info ? `${entry.name} (${size(info.size)})` : entry.name;
-    }),
+  const lines = shown.map((entry) =>
+    entry.directory
+      ? `${entry.name}/ (folder)`
+      : entry.link
+        ? entry.name
+        : `${entry.name} (${size(entry.size)})`,
   );
   if (lines.length === 0) return "The folder is empty.";
   return entries.length > shown.length
@@ -229,23 +234,15 @@ export async function readFile(
 ): Promise<string> {
   const at = locate(folders, modelPath);
   const real = await existing(at);
-  const info = await stat(real);
-  if (info.isDirectory())
-    throw new FolderError(`That is a folder, not a file: ${at.shown}`);
-  // A device or a pipe has no end to read to.
-  if (!info.isFile())
-    throw new FolderError("That is not an ordinary file, so it is not read.");
-  if (info.size > MAX_READ_BYTES) {
-    throw new FolderError(
-      `That file is too large to read here (${size(info.size)}).`,
-    );
-  }
-  const handle = await open(real, "r");
   let bytes: Buffer;
   try {
-    bytes = await handle.readFile();
-  } finally {
-    await handle.close();
+    bytes = await folderOperation("read", at.root, real);
+  } catch (error) {
+    if (error instanceof Error && error.message === "directory")
+      throw new FolderError(`That is a folder, not a file: ${at.shown}`);
+    if (error instanceof Error && error.message === "large")
+      throw new FolderError("That file is too large to read here.");
+    throw new FolderError("That file could not be safely opened.");
   }
   if (bytes.subarray(0, 8192).includes(0)) {
     throw new FolderError(
@@ -269,22 +266,18 @@ export async function findFiles(
   const hits: string[] = [];
   let visited = 0;
   for (const { label, root } of folderLabels(folders)) {
-    const realRoot = await realpath(root).catch(() => null);
-    if (!realRoot) continue;
     const queue: { dir: string; shown: string; depth: number }[] = [
-      { dir: realRoot, shown: label, depth: 0 },
+      { dir: ".", shown: label, depth: 0 },
     ];
     while (queue.length > 0 && hits.length < 50 && visited < 5000) {
       const next = queue.shift();
       if (!next) break;
-      const entries = await readdir(next.dir, { withFileTypes: true }).catch(
-        () => [],
-      );
+      const entries = await entriesAt(root, next.dir).catch(() => []);
       for (const entry of entries) {
         visited += 1;
-        if (isHiddenName(entry.name) || entry.isSymbolicLink()) continue;
+        if (isHiddenName(entry.name) || entry.link) continue;
         const shown = `${next.shown}/${entry.name}`;
-        if (entry.isDirectory()) {
+        if (entry.directory) {
           if (!SKIPPED_FOLDERS.has(entry.name) && next.depth < 6) {
             queue.push({
               dir: join(next.dir, entry.name),
@@ -294,7 +287,7 @@ export async function findFiles(
           }
         }
         if (entry.name.toLowerCase().includes(want) && hits.length < 50) {
-          hits.push(entry.isDirectory() ? `${shown}/` : shown);
+          hits.push(entry.directory ? `${shown}/` : shown);
         }
       }
     }
@@ -331,28 +324,32 @@ export async function saveNewFile(
   });
   // Check the deepest folder that already exists before making any new one.
   let anchor = dirname(at.full);
+  let resolvedParent: string;
   for (;;) {
     const real = await realpath(anchor).catch(() => null);
     if (real) {
       // A folder reached through a link (into ".git/hooks", say) is refused
       // before anything is made in it.
       checkReal(realRoot, real);
+      resolvedParent = join(
+        relative(realRoot, real),
+        relative(anchor, dirname(at.full)),
+      );
       break;
     }
     const up = dirname(anchor);
     if (up === anchor) throw new FolderError("That folder is no longer there.");
     anchor = up;
   }
-  await mkdir(dirname(at.full), { recursive: true });
-  const realParent = await realpath(dirname(at.full));
-  checkReal(realRoot, realParent);
   try {
-    // "wx" fails when the file exists, so nothing is ever replaced.
-    await writeFile(join(realParent, basename(at.full)), content, {
-      flag: "wx",
-    });
+    await folderOperation(
+      "save",
+      at.root,
+      join(resolvedParent, basename(at.full)),
+      content,
+    );
   } catch (error) {
-    if ((error as NodeJS.ErrnoException).code === "EEXIST") {
+    if (error instanceof Error && error.message === "exists") {
       throw new FolderError(
         `There is already a file at ${at.shown}. Nothing was replaced. Pick another name.`,
       );

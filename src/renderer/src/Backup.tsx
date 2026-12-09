@@ -65,8 +65,7 @@ export function BackupScreen({ onChanged, onCloud }: BackupProps) {
             Export everything
           </h2>
           <p className="faint">
-            Your keys, models, folders, sites and settings are never in the
-            file.
+            The backup leaves out your saved credentials and access settings.
           </p>
           <label className="choice" style={{ alignSelf: "flex-start" }}>
             <input
@@ -78,7 +77,8 @@ export function BackupScreen({ onChanged, onCloud }: BackupProps) {
             <span>Include my chats</span>
           </label>
           <p className="faint" id="backup-chats-note">
-            The file is not encrypted, so keep it somewhere you trust.
+            Keep the unencrypted backup somewhere private because chats and
+            memory notes can contain sensitive text.
           </p>
           <div>
             <button
@@ -99,12 +99,11 @@ export function BackupScreen({ onChanged, onCloud }: BackupProps) {
           <details className="how">
             <summary>What a backup holds</summary>
             <p className="faint">
-              Each assistant's name, look, brief and skills, in one file. Your
-              keys, models, folders, sites and settings are never in it. Chats
-              can hold private text, and the file is not encrypted. Files you
-              attached to messages are not in it either: they stay on this
-              computer, and a chat in the backup names them but does not hold
-              them.
+              Each assistant's name, look, brief and skills, in one file. Model
+              and connection settings stay on this computer. Chats can hold
+              private text, and the file is not encrypted. Files you attached to
+              messages are not in it either: they stay on this computer, and a
+              chat in the backup names them but does not hold them.
             </p>
           </details>
         </section>

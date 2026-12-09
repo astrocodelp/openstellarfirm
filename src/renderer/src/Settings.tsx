@@ -8,6 +8,7 @@ import { ConnectionsScreen } from "./Connections";
 import { DeskPetsScreen } from "./DeskPets";
 import { MailScreen } from "./Mail";
 import { ModelsScreen } from "./Models";
+import { AsideSection } from "./SettingsAside";
 import { ApprovalsSection, DataSection } from "./SettingsData";
 import { MainAssistantSection } from "./SettingsMain";
 import { Choices, ErrorLine, Section, useSettingsSave } from "./SettingsParts";
@@ -163,6 +164,12 @@ function SettingsPage({
       );
     case "mail":
       return <MailScreen state={state} onChanged={onChanged} />;
+    case "aside":
+      return (
+        <PageFrame page="aside">
+          <AsideSection state={state} onChanged={onChanged} />
+        </PageFrame>
+      );
     case "deskpets":
       return <DeskPetsScreen state={state} />;
     case "accessibility":

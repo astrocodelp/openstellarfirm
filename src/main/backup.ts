@@ -5,6 +5,7 @@ import {
 } from "../shared/assistant-file";
 import type { OwnSkill } from "../shared/own-skills";
 import type { BackupResult } from "../shared/types";
+import { hideKeys } from "./export";
 import type { MemoryStore } from "./memory";
 import type { Store } from "./store";
 
@@ -46,16 +47,32 @@ export function buildBackup(
   includeChats: boolean,
   now: Date = new Date(),
   memory?: Pick<MemoryStore, "read">,
+  knownKeys: readonly string[] = [],
 ): BackupFile {
+  const redact = (text: string) => hideKeys(text, knownKeys);
   const list = store.assistants();
   const file: BackupFile = {
     format: "stellarfirm-open.backup",
     version: 1,
     exportedAt: now.toISOString(),
-    assistants: list.map((a) => store.exportFile(a.id)),
+    assistants: list.map((a) => {
+      const file = store.exportFile(a.id);
+      return {
+        ...file,
+        name: redact(file.name),
+        group: redact(file.group),
+        brief: redact(file.brief),
+      };
+    }),
   };
   const own = store.ownSkills();
-  if (own.length > 0) file.ownSkills = own;
+  if (own.length > 0)
+    file.ownSkills = own.map((skill) => ({
+      ...skill,
+      name: redact(skill.name),
+      description: redact(skill.description),
+      lines: skill.lines.map(redact),
+    }));
   if (includeChats) {
     const chats: NonNullable<BackupFile["chats"]> = {};
     list.forEach((a, index) => {
@@ -67,14 +84,14 @@ export function buildBackup(
         .slice(-MAX_BACKUP_MESSAGES)
         .map((m) => ({
           role: m.role,
-          text: m.text,
+          text: redact(m.text),
           at: m.at,
           ...(m.failed ? { failed: true } : {}),
         }));
       if (messages.length > 0) chats[String(index)] = messages;
     });
     file.chats = chats;
-    if (memory) file.memory = memoryOf(list, memory);
+    if (memory) file.memory = memoryOf(list, memory, redact);
   }
   return file;
 }
@@ -83,13 +100,17 @@ export function buildBackup(
 function memoryOf(
   list: { id: string }[],
   memory: Pick<MemoryStore, "read">,
+  redact: (text: string) => string,
 ): NonNullable<BackupFile["memory"]> {
   const out: NonNullable<BackupFile["memory"]> = {};
   list.forEach((a, index) => {
     try {
       const m = memory.read(a.id);
       if (m.notes.length > 0 || !m.on)
-        out[String(index)] = { on: m.on, notes: m.notes.map((n) => n.text) };
+        out[String(index)] = {
+          on: m.on,
+          notes: m.notes.map((n) => redact(n.text)),
+        };
     } catch {
       // Memory this version cannot read stays on this computer.
     }

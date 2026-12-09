@@ -15,7 +15,11 @@ import { SseParser, type ToolAnnotations, withoutKey } from "./wires/common";
 export class McpError extends Error {}
 
 /** Newest first. The first is what the client asks for. */
-const PROTOCOL_VERSIONS = ["2025-06-18", "2025-03-26", "2024-11-05"] as const;
+export const PROTOCOL_VERSIONS = [
+  "2025-06-18",
+  "2025-03-26",
+  "2024-11-05",
+] as const;
 const ASKED_VERSION: string = PROTOCOL_VERSIONS[0];
 
 export const MAX_PAGES = 5;

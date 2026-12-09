@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync, statSync } from "node:fs";
 import { basename, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
@@ -56,6 +56,7 @@ import { availableUpdate, updateOutNotice } from "../shared/update";
 import { cardText } from "../shared/visible-text";
 import { type AgentDeps, type AgentResult, runAgent } from "./agent";
 import { menuTemplate, refusedLaunch } from "./app-menu";
+import { ASIDE_LABEL, AsideService, joinGates } from "./aside";
 import {
   type FileReaders,
   filesToText,
@@ -118,6 +119,7 @@ import type { PetOutcome, PetRun, PetTurnHost } from "./pets/backend";
 import { PetService } from "./pets/service";
 import { modelPicture, previewOf } from "./picture";
 import { lookupCompany } from "./poppy";
+import { writePrivateExport } from "./private-export";
 import { Reader, ReaderError, registerReaderScheme } from "./reader";
 import { type DraftModel, registerRecording } from "./recording/service";
 import { electronScreen } from "./screen-capture";
@@ -215,6 +217,7 @@ function probeInput(value: unknown): {
 let store: Store;
 let secrets: Secrets;
 let connections: ConnectionService;
+let aside: AsideService;
 let mail: MailService;
 let memory: MemoryStore;
 /** The newest message forgotten in each chat, so Undo can put it back. */
@@ -626,7 +629,10 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
   if (!source)
     throw new ModelError("No model is set up yet. Add one in Models.");
   const apiKey = await secrets.get(source.id);
-  const mcp = connections.gateFor(assistant, signal);
+  // Aside is lent to an answer or a question from another assistant, never
+  // to a check: its reads would start a program while no one is there.
+  const asideRun = kind === "check" ? undefined : await aside.forAnswer(signal);
+  const mcp = joinGates(connections.gateFor(assistant, signal), asideRun?.gate);
   const mailGate = mail.gateFor(assistant, signal);
   // A check never looks at the screen, whatever the assistant is set to.
   const screen = assistant.screen === true && kind !== "check";
@@ -654,11 +660,14 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     ...(readiness && readiness !== "ready" ? { computerNote: readiness } : {}),
     folderLabels: folderLabels(assistant.folders).map((f) => f.label),
     connectionNames: mcp
-      ? store
-          .connections()
-          .filter((c) => assistant.connections.includes(c.id))
-          .filter((c) => c.tools.length > 0)
-          .map((c) => c.name)
+      ? [
+          ...store
+            .connections()
+            .filter((c) => assistant.connections.includes(c.id))
+            .filter((c) => c.tools.length > 0)
+            .map((c) => c.name),
+          ...(asideRun?.gate ? [ASIDE_LABEL] : []),
+        ]
       : [],
     mailNames: mailGate
       ? store
@@ -729,6 +738,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     return await runAgentFor();
   } finally {
     release?.();
+    asideRun?.close();
   }
 }
 
@@ -1143,7 +1153,7 @@ async function exportAssistant(
     filters: [{ name: "Assistant file", extensions: ["json"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "json", existsSync),
     JSON.stringify(file, null, 2),
   );
@@ -1178,14 +1188,13 @@ async function exportBackup(
     filters: [{ name: "Backup file", extensions: ["json"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "json", existsSync),
     JSON.stringify(
-      buildBackup(store, includeChats, new Date(), memory),
+      buildBackup(store, includeChats, new Date(), memory, await savedKeys()),
       null,
       2,
     ),
-    { mode: 0o600 },
   );
   return true;
 }
@@ -1221,10 +1230,9 @@ async function exportChat(window: BrowserWindow, id: string): Promise<boolean> {
     filters: [{ name: "Markdown", extensions: ["md"] }],
   });
   if (picked.canceled || !picked.filePath) return false;
-  writeFileSync(
+  writePrivateExport(
     withExtension(picked.filePath, "md", existsSync),
     chatMarkdown(assistant.name, messages, { now, hide: await savedKeys() }),
-    { mode: 0o600 },
   );
   return true;
 }
@@ -1238,12 +1246,8 @@ async function savedKeys(): Promise<string[]> {
   ];
   const keys: string[] = [];
   for (const id of ids) {
-    try {
-      const key = await secrets.get(id);
-      if (key) keys.push(key);
-    } catch {
-      // A key the keychain cannot open is not in the chat either.
-    }
+    const key = await secrets.get(id);
+    if (key) keys.push(key);
   }
   return keys;
 }
@@ -1330,7 +1334,7 @@ async function addFolder(
   });
   const folder = picked.filePaths[0];
   if (picked.canceled || !folder) return null;
-  return store.addFolder(id, folder);
+  return store.addFolder(id, realpathSync.native(folder));
 }
 
 /** Opens StellarFirm in the person's browser. The address is built here. */
@@ -1559,6 +1563,8 @@ function register(window: BrowserWindow): void {
     const wasChecking = store.settings().checkUpdates;
     const next = store.setSettings(patch);
     applyTheme(next.theme);
+    // Turned on, off or pointed elsewhere: look for Aside afresh next time.
+    if (patch.aside !== undefined) aside.forget();
     // Just turned on: the first look need not wait for the next hour. The
     // daily limit still applies, so a check made a moment ago is not repeated.
     if (next.checkUpdates && !wasChecking)
@@ -1577,6 +1583,7 @@ function register(window: BrowserWindow): void {
     async () => (await updates.check("manual")) ?? { status: "unknown" },
   );
   handle(IPC.dismissUpdate, () => store.dismissUpdate());
+  handle(IPC.asideStatus, (_e, again: unknown) => aside.status(again === true));
   handle(IPC.checkNow, () => checker.start());
   handle(IPC.searchChats, (_e, query: unknown) =>
     searchStore(store, searchQuery(query)),
@@ -1763,6 +1770,10 @@ app.whenReady().then(() => {
   connections = new ConnectionService({
     store,
     secrets,
+    appVersion: app.getVersion(),
+  });
+  aside = new AsideService({
+    settings: () => store.settings().aside,
     appVersion: app.getVersion(),
   });
   mail = new MailService({ store, secrets });

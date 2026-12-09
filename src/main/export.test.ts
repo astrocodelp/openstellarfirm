@@ -134,8 +134,8 @@ describe("hideKeys", () => {
     expect(hideKeys(text)).toBe(text);
   });
 
-  it("ignores saved keys too short to be told from a word", () => {
-    expect(hideKeys("a short one", ["short"])).toBe("a short one");
+  it("redacts a saved credential even when it is short", () => {
+    expect(hideKeys("a short one", ["short", ""])).toBe("a [key hidden] one");
   });
 });
 

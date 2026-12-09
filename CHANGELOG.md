@@ -7,6 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Optional Aside browser support (off by default): Settings, Aside browser lets assistants use the
+  person's local Aside browser through `aside mcp` over stdio. The app finds the `aside` program
+  (or a full path the person sets), checks its version and that an account is signed in, and links
+  to Aside's developer docs when it is missing; it never installs it. `browser_profiles` and
+  `memory_search` run on their own; `exec` and `repl` ask for Approve every time with every
+  argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
+  `docs/ASIDE.md`.
+
 ## [0.2.0] - 2026-11-23
 
 Desk pets, Alibaba Qwen as a model provider, an in-app update notice, and tighter release scripts. These builds are not signed yet: see the README's [Install a release](README.md#install-a-release) for how to open them and check their sums.

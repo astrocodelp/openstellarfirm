@@ -81,6 +81,7 @@ const api: OpenApi = {
   deleteAllChats: () => call(IPC.deleteAllChats),
   checkNow: () => call(IPC.checkNow),
   checkForUpdate: () => call(IPC.checkForUpdate),
+  asideStatus: (again) => call(IPC.asideStatus, again),
   dismissUpdate: () => call(IPC.dismissUpdate),
   searchChats: (query) => call(IPC.searchChats, query),
   exportChat: (id) => call(IPC.exportChat, id),

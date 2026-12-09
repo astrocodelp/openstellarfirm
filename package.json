@@ -48,7 +48,11 @@
     "ignoredBuiltDependencies": [
       "electron-winstaller",
       "tesseract.js"
-    ]
+    ],
+    "overrides": {
+      "app-builder-lib>minimatch": "11.0.9",
+      "@electron/universal>minimatch": "11.0.9"
+    }
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.8",

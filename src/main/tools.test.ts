@@ -1,4 +1,5 @@
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -755,5 +756,26 @@ describe("the agent loop", () => {
     );
     expect(turns).toBe(8);
     expect(result.steps.at(-1)?.label).toMatch(/Stopped after 8 rounds/);
+  });
+});
+
+describe("the folder handle used after path validation", () => {
+  it("refuses a directory link substituted after validation, including when creating subdirectories", async () => {
+    const { folderOperation } = await import("./folder-handle");
+    // Simulate the state at the handle boundary after a previously checked path changed.
+    symlinkSync(outside, join(notes, "changed"), "dir");
+    await expect(
+      folderOperation("read", notes, join("changed", "private.txt")),
+    ).rejects.toThrow();
+    await expect(folderOperation("list", notes, "changed")).rejects.toThrow();
+    await expect(
+      folderOperation(
+        "save",
+        notes,
+        join("changed", "new", "result.txt"),
+        "sample",
+      ),
+    ).rejects.toThrow();
+    expect(existsSync(join(outside, "new"))).toBe(false);
   });
 });
