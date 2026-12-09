@@ -14,6 +14,7 @@ import {
   cleanAccessibility,
 } from "../shared/accessibility";
 import { resolveAddress } from "../shared/address";
+import { asidePatch, cleanAsideSettings } from "../shared/aside";
 import {
   type AssistantFile,
   cleanAssistant,
@@ -181,6 +182,10 @@ function cleanSettings(raw: Partial<Settings> | undefined): Settings {
   delete settings.ownSkills;
   const own = readOwnSkills(base.ownSkills);
   if (own.length > 0) settings.ownSkills = own;
+  // Aside: off unless it was turned on, with a path only when it fits.
+  delete settings.aside;
+  const aside = cleanAsideSettings(base.aside);
+  if (aside) settings.aside = aside;
   return settings;
 }
 
@@ -741,6 +746,8 @@ export class Store {
       patch.accessibility === undefined
         ? undefined
         : accessibilityPatch(patch.accessibility);
+    const aside =
+      patch.aside === undefined ? undefined : asidePatch(patch.aside);
     if (
       patch.checkUpdates !== undefined &&
       typeof patch.checkUpdates !== "boolean"
@@ -816,6 +823,10 @@ export class Store {
       });
     if (patch.checkUpdates !== undefined)
       state.settings.checkUpdates = patch.checkUpdates;
+    if (aside) {
+      if (!aside.on && !aside.cliPath) delete state.settings.aside;
+      else state.settings.aside = aside;
+    }
     if (patch.updateNotify === true) delete state.settings.updateNotify;
     else if (patch.updateNotify === false) state.settings.updateNotify = false;
     if (typeof patch.onboarded === "boolean")

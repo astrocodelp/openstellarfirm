@@ -1,6 +1,7 @@
 /** Types shared by the main process, the preload and the page. No Node or DOM imports. */
 
 import type { AccessibilityPrefs } from "./accessibility";
+import type { AsideSettings, AsideStatus } from "./aside";
 import type { CheckEvery } from "./checks";
 import type {
   ComputerHold,
@@ -30,6 +31,8 @@ import type { UpdateCheck } from "./update";
 
 export type {
   AccessibilityPrefs,
+  AsideSettings,
+  AsideStatus,
   AssistantMemory,
   CheckEvery,
   LinkName,
@@ -432,6 +435,11 @@ export interface Settings {
    * main process changes them, through `saveOwnSkill` and `removeOwnSkill`.
    */
   ownSkills?: OwnSkill[];
+  /**
+   * The person's Aside browser, lent to assistants through `aside mcp`.
+   * Missing means off.
+   */
+  aside?: AsideSettings;
 }
 
 export interface AppState {
@@ -680,6 +688,11 @@ export interface OpenApi {
   checkNow(): Promise<void>;
   /** One check for a newer version, on the person's click. */
   checkForUpdate(): Promise<UpdateCheck>;
+  /**
+   * Whether Aside is installed and signed in, and its tools. `again` looks
+   * afresh instead of using what was found before. Never installs anything.
+   */
+  asideStatus(again: boolean): Promise<AsideStatus>;
   /** Closes the notice for the version that is shown now. */
   dismissUpdate(): Promise<Settings>;
   /**
@@ -888,6 +901,7 @@ export const IPC = {
   deleteAllChats: "chats:deleteAll",
   checkNow: "checks:now",
   checkForUpdate: "update:check",
+  asideStatus: "aside:status",
   dismissUpdate: "update:dismiss",
   updateNews: "update:news",
   searchChats: "chat:search",

@@ -147,7 +147,7 @@ interface Entry {
   tool: StoredTool;
 }
 
-function parseArguments(raw: string): Record<string, unknown> {
+export function parseArguments(raw: string): Record<string, unknown> {
   if (raw.length > MAX_ARGUMENT_CHARS)
     throw new FolderError("The tool call was too large.");
   try {

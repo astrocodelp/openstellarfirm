@@ -231,6 +231,12 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   anything. Setup and firewall steps are in
   [docs/desk-pets.md](docs/desk-pets.md); the plan is
   [docs/desk-pets-plan.md](docs/desk-pets-plan.md).
+- **Aside browser (off until you turn it on).** Settings, Aside browser: let
+  assistants use your own [Aside](https://aside.com) browser through its
+  `aside` command line program. Listing profiles and searching Aside's memory
+  run on their own; Aside's agent (`exec`) and browser code (`repl`) ask every
+  time, with everything they would send on the card. The app never installs
+  Aside. See [docs/ASIDE.md](docs/ASIDE.md).
 - **Light and dark**, following your computer or your choice.
 - **Accessibility first.** More contrast, less motion, underlined links, a
   stronger focus ring, more space for reading, larger click targets, and read

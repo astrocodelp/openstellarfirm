@@ -56,6 +56,7 @@ import { availableUpdate, updateOutNotice } from "../shared/update";
 import { cardText } from "../shared/visible-text";
 import { type AgentDeps, type AgentResult, runAgent } from "./agent";
 import { menuTemplate, refusedLaunch } from "./app-menu";
+import { ASIDE_LABEL, AsideService, joinGates } from "./aside";
 import {
   type FileReaders,
   filesToText,
@@ -216,6 +217,7 @@ function probeInput(value: unknown): {
 let store: Store;
 let secrets: Secrets;
 let connections: ConnectionService;
+let aside: AsideService;
 let mail: MailService;
 let memory: MemoryStore;
 /** The newest message forgotten in each chat, so Undo can put it back. */
@@ -627,7 +629,10 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
   if (!source)
     throw new ModelError("No model is set up yet. Add one in Models.");
   const apiKey = await secrets.get(source.id);
-  const mcp = connections.gateFor(assistant, signal);
+  // Aside is lent to an answer or a question from another assistant, never
+  // to a check: its reads would start a program while no one is there.
+  const asideRun = kind === "check" ? undefined : await aside.forAnswer(signal);
+  const mcp = joinGates(connections.gateFor(assistant, signal), asideRun?.gate);
   const mailGate = mail.gateFor(assistant, signal);
   // A check never looks at the screen, whatever the assistant is set to.
   const screen = assistant.screen === true && kind !== "check";
@@ -655,11 +660,14 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     ...(readiness && readiness !== "ready" ? { computerNote: readiness } : {}),
     folderLabels: folderLabels(assistant.folders).map((f) => f.label),
     connectionNames: mcp
-      ? store
-          .connections()
-          .filter((c) => assistant.connections.includes(c.id))
-          .filter((c) => c.tools.length > 0)
-          .map((c) => c.name)
+      ? [
+          ...store
+            .connections()
+            .filter((c) => assistant.connections.includes(c.id))
+            .filter((c) => c.tools.length > 0)
+            .map((c) => c.name),
+          ...(asideRun?.gate ? [ASIDE_LABEL] : []),
+        ]
       : [],
     mailNames: mailGate
       ? store
@@ -730,6 +738,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     return await runAgentFor();
   } finally {
     release?.();
+    asideRun?.close();
   }
 }
 
@@ -1554,6 +1563,8 @@ function register(window: BrowserWindow): void {
     const wasChecking = store.settings().checkUpdates;
     const next = store.setSettings(patch);
     applyTheme(next.theme);
+    // Turned on, off or pointed elsewhere: look for Aside afresh next time.
+    if (patch.aside !== undefined) aside.forget();
     // Just turned on: the first look need not wait for the next hour. The
     // daily limit still applies, so a check made a moment ago is not repeated.
     if (next.checkUpdates && !wasChecking)
@@ -1572,6 +1583,7 @@ function register(window: BrowserWindow): void {
     async () => (await updates.check("manual")) ?? { status: "unknown" },
   );
   handle(IPC.dismissUpdate, () => store.dismissUpdate());
+  handle(IPC.asideStatus, (_e, again: unknown) => aside.status(again === true));
   handle(IPC.checkNow, () => checker.start());
   handle(IPC.searchChats, (_e, query: unknown) =>
     searchStore(store, searchQuery(query)),
@@ -1758,6 +1770,10 @@ app.whenReady().then(() => {
   connections = new ConnectionService({
     store,
     secrets,
+    appVersion: app.getVersion(),
+  });
+  aside = new AsideService({
+    settings: () => store.settings().aside,
     appVersion: app.getVersion(),
   });
   mail = new MailService({ store, secrets });

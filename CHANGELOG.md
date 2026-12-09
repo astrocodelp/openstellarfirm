@@ -9,6 +9,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ### Added
 
+- Optional Aside browser support (off by default): Settings, Aside browser lets assistants use the
+  person's local Aside browser through `aside mcp` over stdio. The app finds the `aside` program
+  (or a full path the person sets), checks its version and that an account is signed in, and links
+  to Aside's developer docs when it is missing; it never installs it. `browser_profiles` and
+  `memory_search` run on their own; `exec` and `repl` ask for Approve every time with every
+  argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
+  `docs/ASIDE.md`.
 - A GitHub Actions release workflow (`.github/workflows/release.yml`), ported from pull request
   #6 onto the current history: a `vX.Y.Z` or `vX.Y.Z-rc.N` tag builds the macOS and Windows
   installers on GitHub's runners and publishes the release, with `SHA256SUMS.txt` and the

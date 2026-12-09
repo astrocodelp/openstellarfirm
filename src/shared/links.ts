@@ -1,3 +1,4 @@
+import { ASIDE_DOCS_URL } from "./aside";
 import { catalogEntry } from "./connection-catalog";
 import { cleanVersion } from "./update";
 
@@ -22,6 +23,7 @@ export const LINK_NAMES = [
   "docker",
   "ollama",
   "lmstudio",
+  "aside",
 ] as const;
 export type LinkName = (typeof LINK_NAMES)[number];
 
@@ -109,6 +111,9 @@ export function linkUrl(
       return "https://ollama.com/download";
     case "lmstudio":
       return "https://lmstudio.ai";
+    // Where to get the Aside command line program. The app never installs it.
+    case "aside":
+      return ASIDE_DOCS_URL;
     case "release":
       if (!newest) throw new Error("There is no newer version to show.");
       return releaseUrl(newest);

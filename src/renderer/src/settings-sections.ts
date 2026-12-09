@@ -29,6 +29,12 @@ export const SETTINGS_SECTIONS = [
     keywords: "always allow sites reads forget ask",
   },
   { id: "cloud", title: "StellarFirm cloud", keywords: "card sidebar" },
+  {
+    id: "aside",
+    title: "Aside browser",
+    keywords:
+      "aside browser logged in sites agent exec repl memory profiles mcp cli",
+  },
   { id: "data", title: "Your data", keywords: "data folder delete chats" },
   {
     id: "accessibility",
@@ -81,6 +87,13 @@ export const SETTINGS_PAGES = [
     group: 2,
     keywords: "inbox email mailbox imap",
     sections: [],
+  },
+  {
+    id: "aside",
+    title: "Aside browser",
+    group: 2,
+    keywords: "",
+    sections: ["aside"],
   },
   {
     id: "deskpets",
