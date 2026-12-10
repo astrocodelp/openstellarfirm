@@ -161,8 +161,13 @@ function checkReal(realRoot: string, real: string): void {
   if (parts.some(isHiddenName)) throw new FolderError(HIDDEN_PART);
 }
 
-/** The real path of something that exists, checked to be inside its folder. */
-async function existing(at: Located): Promise<string> {
+/**
+ * Something that exists, checked to be inside its folder: the folder's real
+ * path and the path inside it. The helper is given the real root, never the
+ * path as it was picked, because it refuses every link on the way to the
+ * root: a folder saved through a link (`~/Dropbox`, say) would fail there.
+ */
+async function existing(at: Located): Promise<{ root: string; path: string }> {
   let real: string;
   let realRoot: string;
   try {
@@ -172,7 +177,7 @@ async function existing(at: Located): Promise<string> {
     throw new FolderError(`Nothing is there: ${at.shown}`);
   }
   checkReal(realRoot, real);
-  return relative(realRoot, real);
+  return { root: realRoot, path: relative(realRoot, real) };
 }
 
 function size(bytes: number): string {
@@ -207,7 +212,7 @@ export async function listFolder(
   const real = await existing(at);
   let entries: FolderEntry[];
   try {
-    entries = await entriesAt(at.root, real);
+    entries = await entriesAt(real.root, real.path);
   } catch {
     throw new FolderError(`That is a file, not a folder: ${at.shown}`);
   }
@@ -236,7 +241,7 @@ export async function readFile(
   const real = await existing(at);
   let bytes: Buffer;
   try {
-    bytes = await folderOperation("read", at.root, real);
+    bytes = await folderOperation("read", real.root, real.path);
   } catch (error) {
     if (error instanceof Error && error.message === "directory")
       throw new FolderError(`That is a folder, not a file: ${at.shown}`);
@@ -265,7 +270,10 @@ export async function findFiles(
   const want = query.trim().toLowerCase();
   const hits: string[] = [];
   let visited = 0;
-  for (const { label, root } of folderLabels(folders)) {
+  for (const { label, root: picked } of folderLabels(folders)) {
+    // The real root, as `existing` explains; a folder that is gone is skipped.
+    const root = await realpath(picked).catch(() => null);
+    if (!root) continue;
     const queue: { dir: string; shown: string; depth: number }[] = [
       { dir: ".", shown: label, depth: 0 },
     ];
@@ -344,7 +352,7 @@ export async function saveNewFile(
   try {
     await folderOperation(
       "save",
-      at.root,
+      realRoot,
       join(resolvedParent, basename(at.full)),
       content,
     );

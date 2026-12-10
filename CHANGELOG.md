@@ -17,6 +17,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
   `docs/ASIDE.md`.
 
+### Fixed
+
+- Folders picked through a link (such as `~/Dropbox`) work again. The folder helper refuses every
+  link on the way to a folder, but it was given the folder's path as it was saved; it now gets the
+  folder's real path, so listing, reading, finding and saving there no longer fail.
+
 ## [0.2.0] - 2026-11-23
 
 Desk pets, Alibaba Qwen as a model provider, an in-app update notice, and tighter release scripts. These builds are not signed yet: see the README's [Install a release](README.md#install-a-release) for how to open them and check their sums.
