@@ -75,8 +75,9 @@ can read.
 8. **Smoke test.** Install each file on a clean machine or virtual machine,
    one that has never run the app: macOS on Apple silicon (and Intel if you
    can), Windows 10 or 11, and a Linux desktop such as Ubuntu LTS. On each:
-   open it the way the README says (Open Anyway, More info then Run anyway,
-   `chmod +x` for the AppImage), get past the first run with a model (Ollama,
+   verify the download and follow the [install guide](../README.md#install-a-release).
+   For Windows, see [testing from a Mac](../README.md#build-and-test-windows-from-a-mac).
+   Get past the first run with a model (Ollama,
    or a key), make an assistant, send a message and see the answer stream, and
    open Settings, Updates and About, and its licences. On Linux, save a key, to check the
    keyring. Anything wrong: delete the draft's files, fix it, and tag again.

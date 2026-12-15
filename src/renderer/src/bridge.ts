@@ -364,6 +364,7 @@ function preview(): OpenApi {
     removeAssistant: async (assistantId) => {
       state.assistants = state.assistants.filter((a) => a.id !== assistantId);
     },
+    exportConnections: async () => false,
     exportAssistant: async () => false,
     importAssistant: async () => null,
     exportBackup: async () => false,

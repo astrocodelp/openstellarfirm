@@ -16,5 +16,5 @@ export function cleanTheme(value: unknown): Theme {
 
 /** The window's colour before the page paints, so there is no flash. */
 export function windowBackground(dark: boolean): string {
-  return dark ? "#070709" : "#f3efe6";
+  return dark ? "#171719" : "#ffffff";
 }

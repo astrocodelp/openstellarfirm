@@ -7,8 +7,16 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.1] - 2026-12-15
+
 ### Added
 
+- Model Trainer helps prepare datasets, compare fine-tuning results and set a budget. It starts with zero paid compute.
+- Export an assistant or selected remote MCP connections to StellarFirm. Review the JSON and reconnect credentials in the cloud.
+- Local calculations and text counts, plus paging and exact search when reading long files.
+- A collapsible sidebar, keyboard-friendly settings and an updated chat composer.
+- A standalone website with light and dark themes, sample prompts, the Model Trainer download and open tools.
+- Mac disk images include a first-launch guide. The Windows installer sets up the app for the current user.
 - Optional Aside browser support (off by default): Settings, Aside browser lets assistants use the
   person's local Aside browser through `aside mcp` over stdio. The app finds the `aside` program
   (or a full path the person sets), checks its version and that an account is signed in, and links
@@ -16,6 +24,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   `memory_search` run on their own; `exec` and `repl` ask for Approve every time with every
   argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
   `docs/ASIDE.md`.
+
+### Security
+
+- Keep credentials bound to their connections, check tool access and limit model responses and tool output.
+- Update packaging dependencies and exclude the static site from the desktop package.
 
 ### Fixed
 
@@ -368,6 +381,7 @@ product name was set used `~/.config/openstellarfirm`.
   scripts pin their build images by digest, and a release build runs only in
   a Fly app named for it (there is no default).
 
-[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...HEAD
+[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.1...HEAD
+[0.3.0-rc.1]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...v0.3.0-rc.1
 [0.2.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/astrocodelp/openstellarfirm/releases/tag/v0.1.0

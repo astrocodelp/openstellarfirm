@@ -215,7 +215,11 @@ export function PersonaGallery({ used, onUse }: PersonaGalleryProps) {
           </ul>
 
           <div className="gallery-preview card pad">
-            <PersonaPreview persona={picked} onUse={() => use(picked)} />
+            <PersonaPreview
+              key={picked.id}
+              persona={picked}
+              onUse={() => use(picked)}
+            />
           </div>
         </div>
       )}
@@ -258,14 +262,15 @@ function PersonaPreview({
           <span className="faint">{categoryName(persona.category)}</span>
         </div>
       </div>
-      <div className="stack-tight">
-        <h4 className="field-label">What it does</h4>
+      <p className="dim">{persona.summary}</p>
+      <details className="how">
+        <summary>View instructions</summary>
         <ul className="gallery-brief">
           {lines.map((line) => (
             <li key={line}>{line}</li>
           ))}
         </ul>
-      </div>
+      </details>
       {skills.length > 0 ? (
         <div className="stack-tight">
           <h4 className="field-label">

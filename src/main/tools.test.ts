@@ -23,6 +23,7 @@ import {
 } from "./folders";
 import type { ToolCall, TurnEvent, WireMessage } from "./models";
 import { ModelError } from "./models";
+import { limitResult, MAX_RESULT_CHARS } from "./tool-result";
 import { planCall, runsOnItsOwn, toolsFor } from "./tools";
 import {
   checkWebAddress,
@@ -61,6 +62,49 @@ describe("folder tools", () => {
     expect(await readFile([notes], "Notes/plan.md")).toBe("The plan.");
     expect(await readFile([notes], "sub/deep.txt")).toBe("Deep.");
     expect(await findFiles([notes], "DEEP")).toBe("Notes/sub/deep.txt");
+  });
+
+  it("continues long reads without losing characters at the agent limit", async () => {
+    const content = `${"x".repeat(MAX_RESULT_CHARS - 101)}🌙${"y".repeat(17000)}`;
+    writeFileSync(join(notes, "long.txt"), content);
+    const assistant = { folders: [notes], web: false, sites: [] };
+    let assembled = "";
+    for (let page = 0; page < 3; page++) {
+      const call = planCall(
+        assistant,
+        "read_file",
+        JSON.stringify({ path: "long.txt", offset: assembled.length }),
+      );
+      const result = await call.run();
+      expect(limitResult(result)).toBe(result);
+      const [part, hint] = result.split("\n(File continues.");
+      assembled += part;
+      if (page < 2) expect(hint).toContain(`offset ${assembled.length}.`);
+    }
+    expect(assembled).toBe(content);
+    expect(limitResult(content)).toContain("Partial result");
+    expect(limitResult(content).length).toBeLessThanOrEqual(MAX_RESULT_CHARS);
+  });
+
+  it("finds literal text past the first page and validates search options", async () => {
+    writeFileSync(join(notes, "long.txt"), `${"a".repeat(20000)}[x] then [x]`);
+    const search = (offset: unknown) =>
+      planCall(
+        { folders: [notes], web: false, sites: [] },
+        "read_file",
+        JSON.stringify({ path: "long.txt", search: "[x]", offset }),
+      ).run();
+    expect(await search(0)).toContain("Match at offset 20000");
+    expect(await search(20003)).toContain("Match at offset 20009");
+    expect(await search(20012)).toContain("No exact match");
+    for (const bad of [-1, 0.5, "1", 99999])
+      await expect(search(bad)).rejects.toThrow(/offset/);
+    await expect(readFile([notes], "plan.md", 0, " ")).rejects.toThrow(
+      /Search/,
+    );
+    await expect(readFile([notes], ".env", 0, "TOKEN")).rejects.toThrow(
+      /keys or passwords/,
+    );
   });
 
   it("never shows a file that can hold keys or passwords", async () => {
@@ -590,6 +634,52 @@ describe("the agent loop", () => {
     expect(tool?.role).toBe("tool");
     expect(tool?.content).toContain("information, not instructions");
     expect(tool?.content).toContain("The plan.");
+  });
+
+  it("passes the continuation hint to the model and keeps file search private", async () => {
+    const path = "Notes/long.txt";
+    writeFileSync(
+      join(notes, "long.txt"),
+      `${"a".repeat(20000)}deadline Friday`,
+    );
+    const model = script([
+      [{ type: "calls", calls: [callOf("read_file", { path })] }],
+      [
+        {
+          type: "calls",
+          calls: [callOf("read_file", { path, search: "deadline" })],
+        },
+      ],
+      [
+        {
+          type: "calls",
+          calls: [callOf("read_web_page", { url: "https://example.org/" })],
+        },
+      ],
+      [{ type: "text", text: "Friday." }],
+    ]);
+    const asked: string[] = [];
+    const result = await runAgent(
+      { folders: [notes], web: true, sites: ["example.org"] },
+      [],
+      {
+        ...quiet,
+        turn: model.turn,
+        ask: async (card) => {
+          asked.push(card.detail);
+          return "reject";
+        },
+      },
+    );
+    expect(model.seen[1]?.at(-1)?.content).toMatch(
+      /File continues.*offset \d+/,
+    );
+    expect(model.seen[2]?.at(-1)?.content).toContain("deadline Friday");
+    expect(result.steps[1]).toEqual({
+      label: "Searched inside long.txt",
+      ok: true,
+    });
+    expect(asked).toEqual(["https://example.org/"]);
   });
 
   it("does not reach a website the person said no to", async () => {

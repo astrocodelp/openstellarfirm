@@ -129,18 +129,26 @@ export class ModelError extends Error {
 /** Reads server-sent events as they arrive, whatever way the bytes are split. */
 export class SseParser {
   private buffer = "";
+  private total = 0;
 
   /** Returns the data of every complete event in what has arrived so far. */
   push(chunk: string): string[] {
+    this.total += chunk.length;
+    if (this.total > 16 * 1024 * 1024)
+      throw new ModelError("The model response is too large.");
     this.buffer += chunk;
     const out: string[] = [];
     let end = this.buffer.indexOf("\n");
     while (end !== -1) {
+      if (end > 2 * 1024 * 1024)
+        throw new ModelError("The model event is too large.");
       const line = this.buffer.slice(0, end).replace(/\r$/, "");
       this.buffer = this.buffer.slice(end + 1);
       if (line.startsWith("data:")) out.push(line.slice(5).trimStart());
       end = this.buffer.indexOf("\n");
     }
+    if (this.buffer.length > 2 * 1024 * 1024)
+      throw new ModelError("The model event is too large.");
     return out;
   }
 }
@@ -217,12 +225,34 @@ export function turnedDown(error: unknown): error is ModelError {
   return (error.status ?? 0) >= 500 && aboutFiles(error.message);
 }
 
+async function boundedBody(response: Response, limit: number): Promise<string> {
+  const reader = response.body?.getReader();
+  if (!reader) return "";
+  const chunks: Buffer[] = [];
+  let size = 0;
+  try {
+    for (;;) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > limit) {
+        void reader.cancel().catch(() => {});
+        throw new ModelError("The model response is too large.");
+      }
+      if (value.length) chunks.push(Buffer.from(value));
+    }
+    return Buffer.concat(chunks).toString("utf8");
+  } finally {
+    reader.releaseLock();
+  }
+}
+
 export async function reasonOf(
   response: Response,
   apiKey?: string,
 ): Promise<string> {
   try {
-    const body: unknown = JSON.parse((await response.text()).slice(0, 4000));
+    const body: unknown = JSON.parse(await boundedBody(response, 16 * 1024));
     const error = (body as { error?: unknown }).error;
     const text =
       typeof error === "string"
@@ -292,6 +322,7 @@ export async function* sseData(
   } catch (error) {
     throw unreachable(error);
   } finally {
+    void reader.cancel().catch(() => {});
     reader.releaseLock();
   }
 }
@@ -299,8 +330,9 @@ export async function* sseData(
 /** Reads a JSON list answer, or says it did not look like a model service. */
 export async function listBody(response: Response): Promise<unknown> {
   try {
-    return await response.json();
-  } catch {
+    return JSON.parse(await boundedBody(response, 4 * 1024 * 1024));
+  } catch (error) {
+    if (error instanceof ModelError) throw error;
     throw new ModelError("That address did not answer like a model service.");
   }
 }

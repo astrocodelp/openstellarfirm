@@ -52,6 +52,24 @@ OpenStellarFirm is the source-available sibling of
 [StellarFirm](https://stellarfirm.ai), by Astro Code. StellarFirm is where a
 whole team of AI Agent Assistants works for your company in the cloud.
 
+## Train your own model
+
+Choose **New assistant → Model Trainer**, or import the
+[assistant file](personas/model-trainer.json) and connect a chat model.
+Try asking “Can I improve my support replies on this laptop without paying
+for compute? Help me prepare a small test using invented examples.”
+
+The free assistant helps you prepare data, plan a small fine-tuning run and
+compare the result with your starting model. It starts with a zero budget.
+You run the training yourself on your machine or with a provider such as
+Google Colab, Kaggle, Hugging Face Jobs or RunPod. Availability varies and
+providers can charge for compute and storage. Use a local chat model for
+private examples.
+
+See the [StellarFirm training guide](https://stellarfirm.ai/train-your-own-model)
+and [free website and Agent Card tools](https://stellarfirm.ai/tools).
+You can also [run those tools locally](https://github.com/astrocodelp/stellarfirm-tools).
+
 ## Install a release
 
 The builds are not signed or notarized yet, so macOS and Windows warn you the
@@ -60,23 +78,21 @@ first time you open the app. Check the file's sum first (see
 
 ### macOS
 
-1. Open the `.dmg` and drag OpenStellarFirm to Applications (or unzip the
-   `.zip`). Take `arm64` for Apple silicon, `x64` for an Intel Mac.
-2. Open the app. macOS says it cannot check it; press **Done**.
-3. Open **System Settings**, then **Privacy & Security**. Under Security, press
-   **Open Anyway** next to OpenStellarFirm, and confirm.
-
-Check it: `shasum -a 256 -c SHA256SUMS-mac.txt --ignore-missing`.
+1. Choose the `arm64.dmg` for an Apple chip or `x64.dmg` for Intel. Check **Apple menu → About This Mac** if unsure.
+2. Verify the download with the matching checksum file. For a macOS-only checksum file, run `shasum -a 256 -c SHA256SUMS-mac.txt --ignore-missing` in the download folder.
+3. Open the disk image, drag OpenStellarFirm to **Applications**, eject the image and open the app from Applications.
+4. If your Mac cannot verify the developer and you trust the verified download, close the prompt, open **System Settings → Privacy & Security** and choose **Open Anyway** beside OpenStellarFirm. Stop if your Mac reports malware or damage. See [Apple's guidance](https://support.apple.com/en-us/102445).
 
 ### Windows
 
-1. Run `OpenStellarFirm-<version>-win-x64.exe`.
-2. When SmartScreen says "Windows protected your PC", press **More info**, then
-   **Run anyway**.
+1. Choose the `win-x64.exe` installer. Compare the value from PowerShell with the matching line in `SHA256SUMS.txt`, replacing `<version>` with your downloaded version.
 
-Check it in PowerShell:
-`Get-FileHash .\OpenStellarFirm-<version>-win-x64.exe -Algorithm SHA256`, and
-compare the result with the file's line in `SHA256SUMS.txt`.
+   ```powershell
+   Get-FileHash .\OpenStellarFirm-<version>-win-x64.exe -Algorithm SHA256
+   ```
+
+2. If the hash matches and you trust the source, double-click the installer. It installs for your account and adds a Start menu shortcut.
+3. If SmartScreen warns about an unrecognized app, review the file and publisher under **More info**. Only proceed if you can verify the download and your device policy permits it. Leave Windows security protections enabled.
 
 ### Linux
 
@@ -97,7 +113,7 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 - **Assistants you make your own.** Name, group, one of six pets in five
   colours, a brief in your own words, and skills (lines of guidance).
-- **Ready-made assistants.** 21 personas, from Coder, Product owner and
+- **Ready-made assistants.** 22 personas, from Model Trainer, Coder and
   Designer to Sales, Support, Accountant, Legal, Scientist, Journalist and DJ,
   each a starting point you can change. "New assistant" opens a gallery: browse
   by category, search by name, role or skill, read the brief and the skills,
@@ -127,7 +143,8 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   opens the chat at the message. Save a chat as a Markdown file where you
   pick, with no key in it, and copy any answer.
 - **Folders you pick.** An assistant can list, find and read files there, and
-  save a new file. It can never change, replace, move or delete one. Files and
+  save a new file. It can continue reading a long text file in pages or
+  search for an exact phrase and quote the surrounding passage. It can never change, replace, move or delete one. Files and
   folders whose names start with a dot, and files that hold keys, are never
   opened. Saving a script or a build file asks first, and so does any save
   once the answer has read something from outside.
@@ -218,6 +235,24 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   if you tick that, to open on another computer. A single assistant can be
   shared as a file too. A file never holds a key, a model, a folder, a site or
   a connection.
+- **Drafts and quick starts.** Switch assistants without losing an unfinished
+  message. Drafts stay in memory until you send them or close the window.
+  Starter prompts fill the composer for you to edit. Search Settings by topic.
+- **Local tools.** Assistants with planning, coding or calculation skills can
+  compute totals, averages, percentages and other arithmetic. Writing,
+  translation and summary skills add word, character and line counts.
+- **Deploy or list an agent.** In chat, choose More → Deploy on StellarFirm.
+  Review the saved brief, save assistant JSON and [import the agent](https://stellarfirm.ai/app/import).
+  Deploy privately or, with marketplace access, draft an [A2A listing](https://stellarfirm.ai/marketplace)
+  for review. Payments are in test mode during alpha.
+- **Transfer MCP servers.** In Settings → Connections, select the servers to
+  export and save a separate MCP JSON. On the [custom integrations page](https://stellarfirm.ai/app/integrations/custom),
+  choose that file and review each server before saving it. This requires
+  custom integration access. The file carries names, public server addresses
+  and authentication styles. Custom paths outside common MCP endpoints are
+  omitted and must be re-entered. Check names and hosts for private details.
+  Reconnect credentials and grant access on StellarFirm. Tools are discovered
+  from each server. Local permissions, keys and tool schemas stay behind.
 - **Copy to StellarFirm cloud.** One button opens stellarfirm.ai in your
   browser with an assistant's name, look and brief, where you can hire it to
   work in the cloud. StellarFirm is a separate paid service with its own
@@ -349,6 +384,26 @@ bash scripts/ci.sh   # everything the maintainers check, in one go
 both Apple silicon and Intel, about 500 MB in all; `pnpm package:win` and
 `pnpm package:linux` build for those systems. Signed releases are made with
 the scripts in [docs/RELEASING.md](docs/RELEASING.md).
+
+### Build and test Windows from a Mac
+
+After installing the prerequisites above, run these commands from the repository root.
+
+```bash
+pnpm package:win
+shasum -a 256 release/OpenStellarFirm-*-win-x64.exe
+```
+
+The x64 installer is in `release/`. The build cross-compiles the folder helper, so the Mac needs Go. Local builds require no Apple account or signing key.
+
+- **Test the exact file.** On an Apple silicon Mac, start a clean Windows 11 Arm VM in Parallels. [Windows 11 Arm can run x64 apps](https://learn.microsoft.com/en-us/windows/arm/apps-on-arm-x86-emulation). On an Intel Mac, use an x64 Windows VM. Copy the installer into Windows, compare its SHA-256 with the Mac output and follow the [Windows steps](#windows). Launch from Start, create an assistant, open a test folder and restart. Confirm your assistant is still there. Uninstall from **Settings → Apps → Installed apps** and check the shortcut is gone. Also test on native x64 Windows before a public release.
+- **Test the branch without a VM.** With GitHub Actions enabled, open [Test Windows installer](https://github.com/astrocodelp/openstellarfirm/actions/workflows/windows-installer.yml), choose **Run workflow** and select the branch. A clean Windows runner builds a fresh installer, installs it, checks the Start shortcut and bundled files, launches twice and uninstalls. This does not publish anything or test SmartScreen's download warning.
+
+### Preview the website
+
+Run `pnpm dev:website` to preview the landing page locally. Run
+`pnpm build:website` to produce the static site in `dist/website/`.
+Publish only that folder. The desktop build and website build are separate.
 
 ## How it is laid out
 

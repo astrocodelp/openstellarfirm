@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 
 /**
@@ -48,7 +49,55 @@ export async function keychainUsable(
   }
 }
 
+export interface CredentialOwner {
+  id: string;
+  keyRef?: string;
+}
+
+// Older installations used the stable record id directly.
+export function keyRef(record: CredentialOwner): string {
+  return record.keyRef ?? record.id;
+}
+
 export class Secrets {
+  /** Stage a fresh slot, then switch destination and slot together in state.json.
+   * A crash can strand a sealed value but cannot pair it with the other host.
+   * The check and commit are synchronous so an overlapping edit cannot slip in.
+   */
+  async commit<T extends CredentialOwner>(
+    before: T | undefined,
+    current: () => T | undefined,
+    replacement: string | null | undefined,
+    save: (ref: string) => T,
+  ): Promise<T> {
+    const old = before && keyRef(before);
+    // undefined keeps a key, null explicitly detaches it.
+    const ref = replacement === undefined && old ? old : randomUUID();
+    if (replacement) await this.set(ref, replacement);
+    let saved: T;
+    try {
+      if (before && JSON.stringify(current()) !== JSON.stringify(before))
+        throw new Error(
+          "This entry changed while you were editing it. Reopen it and try again.",
+        );
+      saved = save(ref);
+    } catch (error) {
+      if (replacement) this.discard(ref);
+      throw error;
+    }
+    if (old && old !== ref) this.discard(old);
+    return saved;
+  }
+
+  private discard(ref: string): void {
+    // Cleanup cannot undo a successful commit or replace the original error.
+    try {
+      this.remove(ref);
+    } catch {
+      /* An unused encrypted slot may remain. */
+    }
+  }
+
   constructor(
     private readonly file: string,
     private readonly box: SecretBox,
@@ -86,7 +135,14 @@ export class Secrets {
     const sealed = this.own(this.read(), id);
     if (!sealed) return undefined;
     const { plain, stale } = await this.box.open(Buffer.from(sealed, "base64"));
-    if (stale) await this.set(id, plain);
+    if (stale && (await this.box.available())) {
+      const updated = await this.box.seal(plain);
+      const all = this.read();
+      if (this.own(all, id) === sealed) {
+        all[id] = updated.toString("base64");
+        this.write(all);
+      }
+    }
     return plain;
   }
 

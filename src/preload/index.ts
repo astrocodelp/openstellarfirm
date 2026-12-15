@@ -24,6 +24,7 @@ const api: OpenApi = {
   getState: () => call(IPC.getState),
   saveAssistant: (input) => call(IPC.saveAssistant, input),
   removeAssistant: (id) => call(IPC.removeAssistant, id),
+  exportConnections: (ids) => call(IPC.exportConnections, ids),
   exportAssistant: (id) => call(IPC.exportAssistant, id),
   importAssistant: () => call(IPC.importAssistant),
   exportBackup: (includeChats) => call(IPC.exportBackup, includeChats),

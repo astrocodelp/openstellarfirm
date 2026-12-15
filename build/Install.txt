@@ -1,0 +1,23 @@
+OpenStellarFirm for Mac
+
+1. Quit OpenStellarFirm if it is already open.
+2. Drag OpenStellarFirm onto Applications in this window. If you are
+   updating, replace the old copy. Your settings stay on this Mac.
+3. Eject this disk image in Finder. Open OpenStellarFirm from Applications.
+
+First launch
+
+Some test builds have no Apple Developer ID or notarization. Verify the
+source of the download and compare its SHA-256 with the supplied checksum
+before opening the app. If you cannot verify the file, do not open it.
+
+If your Mac says it cannot verify the developer, close the prompt and
+open System Settings > Privacy & Security. Only if you trust this copy,
+choose Open Anyway beside OpenStellarFirm and confirm.
+
+If macOS reports malware or a damaged file, stop and get a fresh copy.
+Do not disable Gatekeeper or change system-wide security settings.
+
+Help
+https://github.com/astrocodelp/openstellarfirm#install-a-release
+https://support.apple.com/en-us/102445

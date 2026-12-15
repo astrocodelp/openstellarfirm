@@ -59,6 +59,7 @@ export function Section({
 export function Choices<T extends string>({
   legend,
   legendHidden,
+  segmented,
   value,
   options,
   note,
@@ -67,6 +68,7 @@ export function Choices<T extends string>({
   legend: string;
   /** For a filter whose heading is already on the page. */
   legendHidden?: boolean;
+  segmented?: boolean;
   value: T;
   options: readonly { id: T; name: ReactNode }[];
   note?: string;
@@ -74,7 +76,9 @@ export function Choices<T extends string>({
 }) {
   const ids = useId();
   return (
-    <fieldset className="plain stack">
+    <fieldset
+      className={segmented ? "plain preferences-choice" : "plain stack"}
+    >
       <legend
         className={legendHidden ? "visually-hidden" : "field-label"}
         id={`${ids}-legend`}

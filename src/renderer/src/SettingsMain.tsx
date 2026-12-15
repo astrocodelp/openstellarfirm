@@ -46,7 +46,7 @@ export function MainAssistantSection({
     <Section section="main">
       <label className="field">
         <span className="field-label" id={`${id}-main`}>
-          Main assistant
+          Run scheduled checks with
         </span>
         <span className="faint" id={`${id}-main-note`}>
           A check only reads, and it uses your model, which may cost money.

@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { localCapabilities } from "../../shared/local-tools";
 import { plainText } from "../../shared/markdown";
 import { type SendKey, sendHint, sendsMessage } from "../../shared/preferences";
 import type {
@@ -76,6 +77,10 @@ const OUTCOME: Record<Decision, string> = {
 };
 
 interface ChatViewProps {
+  draft: string;
+  onDraft(text: string): void;
+  restoreDraft(text: string): void;
+  onTransfer(): void;
   assistant: Assistant;
   /** One line that says which model answers, or none when no model is set up. */
   modelLine: string | null;
@@ -109,8 +114,8 @@ interface ChatViewProps {
   onChatChanged(messages: ChatMessage[]): void;
   /** More buttons in the head, before Customize. */
   headExtra?: ReactNode;
-  /** A quiet line under the empty chat's words. */
-  emptyExtra?: ReactNode;
+  /** Assistant computer status, shown alongside other tools. */
+  computerNote?: ReactNode;
 }
 
 /** The time a check started, as the person's computer writes it. */
@@ -136,7 +141,7 @@ function Steps({
   noteIds?: Set<string> | undefined;
   onUndoNote?: (id: string) => Promise<void>;
 }) {
-  return (
+  const list = (
     <ul className={enter ? "steps enter" : "steps"} aria-label="What it did">
       {steps.map((step, index) => {
         const note = step.note;
@@ -164,6 +169,19 @@ function Steps({
         );
       })}
     </ul>
+  );
+  if (steps.length < 4) return list;
+  const incomplete = steps.filter((step) => !step.ok).length;
+  const showDetails =
+    incomplete > 0 || steps.some((step) => step.note || step.frame);
+  return (
+    <details className="step-history" open={showDetails}>
+      <summary>
+        {steps.length} steps
+        {incomplete ? `, ${incomplete} incomplete` : " completed"}
+      </summary>
+      {list}
+    </details>
   );
 }
 
@@ -282,10 +300,61 @@ function Approval({
   );
 }
 
+function ChatAccess({
+  assistant,
+  onCustomize,
+  computerNote,
+}: Pick<ChatViewProps, "assistant" | "onCustomize" | "computerNote">) {
+  const local = localCapabilities(assistant.skills);
+  const access = [
+    ["Folders", assistant.folders.length],
+    ["Web pages", assistant.web ? "On" : "Off"],
+    ["Screen", assistant.screen ? "Ask first" : "Off"],
+    ["MCP servers", assistant.connections.length],
+    ["Mail accounts", assistant.mail?.length ?? 0],
+    ["Skills", assistant.skills.length],
+    ...(local.calculate ? [["Calculator", "On"] as const] : []),
+    ...(local.count ? [["Text counts", "On"] as const] : []),
+  ] as const;
+  return (
+    <>
+      <button
+        className="btn access-toggle"
+        type="button"
+        popoverTarget="chat-access"
+        title="Review tools and access"
+      >
+        <Icon name="sliders" size={15} />
+        Tools
+      </button>
+      <section
+        popover="auto"
+        id="chat-access"
+        className="access-popover"
+        aria-label="Tools and access"
+      >
+        <h2>Tools and access</h2>
+        <dl>
+          {access.map(([label, value]) => (
+            <div key={label}>
+              <dt>{label}</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+        {computerNote}
+        <button type="button" className="btn" onClick={onCustomize}>
+          Manage access
+        </button>
+      </section>
+    </>
+  );
+}
+
 export function ChatView(props: ChatViewProps) {
   const { assistant, modelLine, messages, streaming, activity, approval } =
     props;
-  const [draft, setDraft] = useState("");
+  const { draft, onDraft: setDraft } = props;
   const [error, setError] = useState("");
   /** A copy or a save that failed: about that button, not about the message box. */
   const [actionError, setActionError] = useState("");
@@ -304,11 +373,73 @@ export function ChatView(props: ChatViewProps) {
   const busy = streaming !== undefined;
   const files = useAttachments(assistant.id);
   const drop = useDropFiles(files, true);
-  const canAct =
-    assistant.folders.length > 0 ||
-    assistant.web ||
-    assistant.screen === true ||
-    assistant.computer !== undefined;
+  const capabilities = [
+    assistant.folders.length
+      ? `${assistant.folders.length} shared ${assistant.folders.length === 1 ? "folder" : "folders"}`
+      : null,
+    assistant.web ? "Web access" : null,
+    assistant.connections.length
+      ? `${assistant.connections.length} MCP ${assistant.connections.length === 1 ? "server" : "servers"}`
+      : null,
+    assistant.mail?.length ? "Mail" : null,
+    assistant.screen ? "Screen on request" : null,
+    assistant.skills.length
+      ? `${assistant.skills.length} ${assistant.skills.length === 1 ? "skill" : "skills"}`
+      : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const starters: readonly [
+    "folder" | "plan" | "globe" | "write" | "link",
+    string,
+    string,
+  ][] = assistant.skills.some((id) => id.startsWith("training-"))
+    ? [
+        [
+          "plan",
+          "Plan a low-cost run",
+          "Ask about my task, laptop and spending cap. Compare a local pilot with hosted options, starting at zero spend. Give me a dry run, cost ceiling and stop checklist.",
+        ],
+        [
+          "write",
+          "Prepare training data",
+          "Show a synthetic JSONL example and a local validation checklist. Help me split examples without leaking data into the test set. Keep my files local.",
+        ],
+        [
+          "link",
+          "Compare model results",
+          "Help me define a scoring rubric, build a small held-out test and compare my base model with a fine-tuned version. Give me a blank scorecard and a rule for deciding whether to keep it.",
+        ],
+      ]
+    : ([
+        assistant.folders.length
+          ? [
+              "folder",
+              "Explore my files",
+              "List the files in my shared folders and suggest where to start.",
+            ]
+          : [
+              "plan",
+              "Plan a project",
+              "Ask me about my goal, then break it into milestones and a first step.",
+            ],
+        assistant.web
+          ? [
+              "globe",
+              "Research a topic",
+              "Ask me what to research and which sources to use. Compare their claims and include links.",
+            ]
+          : [
+              "link",
+              "Compare options",
+              "Ask me for two options and what matters most. Compare them in a table.",
+            ],
+        [
+          "write",
+          "Improve a draft",
+          "Ask for my draft and audience, then suggest a clearer version in my voice.",
+        ],
+      ] as const);
   const [memory, setMemory] = useMemory(assistant.id, messages.length);
   const tools = useChatTools(
     assistant.id,
@@ -334,6 +465,12 @@ export function ChatView(props: ChatViewProps) {
   const empty = messages.length === 0;
   const waitWhy = "Wait until it has answered.";
   const menu = [
+    {
+      id: "deploy",
+      label: "Deploy on StellarFirm",
+      onSelect: props.onTransfer,
+      icon: <Icon name="cloud" />,
+    },
     ...(saveChat.can
       ? [
           {
@@ -522,7 +659,6 @@ export function ChatView(props: ChatViewProps) {
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: reset when another assistant is opened
   useEffect(() => {
-    setDraft("");
     setError("");
     setResolved(null);
     pinned.current = true;
@@ -552,7 +688,7 @@ export function ChatView(props: ChatViewProps) {
     const el = box.current;
     if (!el) return;
     el.style.height = "auto";
-    el.style.height = `${el.scrollHeight}px`;
+    el.style.height = `${el.scrollHeight + 1}px`;
   }, [draft]);
 
   async function send() {
@@ -570,7 +706,7 @@ export function ChatView(props: ChatViewProps) {
       await props.onSend(text, ids);
       await files.reload();
     } catch (e) {
-      setDraft(text);
+      props.restoreDraft(draft);
       setError(errorText(e));
     }
   }
@@ -587,7 +723,7 @@ export function ChatView(props: ChatViewProps) {
   return (
     <>
       <header className="chat-head">
-        <Pet pet={assistant.pet} color={assistant.color} size={32} />
+        <Pet pet={assistant.pet} color={assistant.color} size={28} />
         <div className="row-text">
           <h1 className="chat-title">{assistant.name}</h1>
           <span className="faint">{modelLine ?? "No model is set up yet"}</span>
@@ -596,7 +732,7 @@ export function ChatView(props: ChatViewProps) {
           <SaveChatStatus state={saveChat.state} />
           {props.headExtra}
           <button type="button" className="btn" onClick={props.onCustomize}>
-            Customize
+            <Icon name="sliders" size={16} /> Customize
           </button>
           <MoreMenu label="More" items={menu} buttonRef={moreButton} />
         </div>
@@ -625,19 +761,32 @@ export function ChatView(props: ChatViewProps) {
           </div>
         ) : null}
         {messages.length === 0 && !busy ? (
-          <div className="empty" key={assistant.id}>
-            <Pet pet={assistant.pet} color={assistant.color} size={96} />
-            <h2 className="section-title">
-              Tell {assistant.name} what you need.
-            </h2>
+          <div className="empty chat-start" key={assistant.id}>
+            <Pet pet={assistant.pet} color={assistant.color} size={64} />
+            <h2 className="section-title">{assistant.name}</h2>
             {modelLine ? (
               <>
-                <p className="dim">
-                  {canAct
-                    ? "It asks before it reaches a new website. It never changes or deletes a file."
-                    : "Right now it can only talk. Pick folders or turn on web pages in Customize."}
-                </p>
-                {props.emptyExtra}
+                {capabilities ? <p className="intro">{capabilities}</p> : null}
+                <div className="starters">
+                  {starters.map(([icon, label, prompt]) => (
+                    <button
+                      type="button"
+                      className="starter"
+                      key={label}
+                      title={prompt}
+                      onClick={() => {
+                        setDraft(
+                          draft.trim() ? `${draft}\n\n${prompt}` : prompt,
+                        );
+                        box.current?.focus();
+                      }}
+                    >
+                      <Icon name={icon} size={17} />
+                      {label}
+                      <Icon name="insert" size={14} />
+                    </button>
+                  ))}
+                </div>
               </>
             ) : (
               <>
@@ -765,7 +914,6 @@ export function ChatView(props: ChatViewProps) {
         <ErrorLine id="send-error">{error || files.problem}</ErrorLine>
         <PendingFiles box={files} />
         <div className="composer">
-          <AttachButton box={files} />
           <label className="visually-hidden" htmlFor="message-box">
             Message {assistant.name}
           </label>
@@ -787,36 +935,57 @@ export function ChatView(props: ChatViewProps) {
               error || files.problem ? "send-error send-hint" : "send-hint"
             }
           />
-          {busy ? (
-            <button
-              type="button"
-              className="icon-btn"
-              aria-label="Stop"
-              title="Stop"
-              onClick={props.onStop}
-            >
-              <Icon name="stop" size={18} />
-            </button>
-          ) : (
-            <button
-              type="button"
-              className="icon-btn send"
-              aria-label="Send"
-              title="Send"
-              disabled={
-                (!draft.trim() && files.files.length === 0) || files.adding
-              }
-              onClick={() => void send()}
-            >
-              <Icon name="send" size={18} />
-            </button>
-          )}
+          <div className="composer-bar">
+            <AttachButton box={files} />
+            <ChatAccess
+              assistant={assistant}
+              onCustomize={props.onCustomize}
+              computerNote={props.computerNote}
+            />
+            <p className="faint composer-hint" id="send-hint">
+              {draft.trim() && !busy ? (
+                <span>
+                  {draft.trim().split(/\s+/u).length.toLocaleString()}{" "}
+                  {/\s/u.test(draft.trim()) ? "words" : "word"} ·{" "}
+                  {Array.from(draft).length.toLocaleString()} characters
+                </span>
+              ) : null}
+              <span
+                className={
+                  draft.trim() || busy ? "visually-hidden" : "key-instructions"
+                }
+              >
+                {busy
+                  ? "You can keep typing while the assistant responds."
+                  : sendHint(props.sendWith, props.mac)}
+              </span>
+            </p>
+            {busy ? (
+              <button
+                type="button"
+                className="icon-btn"
+                aria-label="Stop"
+                title="Stop"
+                onClick={props.onStop}
+              >
+                <Icon name="stop" size={18} />
+              </button>
+            ) : (
+              <button
+                type="button"
+                className="icon-btn send"
+                aria-label="Send"
+                title="Send"
+                disabled={
+                  (!draft.trim() && files.files.length === 0) || files.adding
+                }
+                onClick={() => void send()}
+              >
+                <Icon name="send" size={18} />
+              </button>
+            )}
+          </div>
         </div>
-        <p className="faint composer-hint" id="send-hint">
-          {busy
-            ? "It is answering. You can type now and send when it is done, or press Stop."
-            : sendHint(props.sendWith, props.mac)}
-        </p>
       </div>
     </>
   );

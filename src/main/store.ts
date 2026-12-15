@@ -71,7 +71,7 @@ import type { ToolAnnotations } from "./wires/common";
 
 /** Everything the app keeps, in plain JSON files in its own data folder. */
 
-type StoredSource = Omit<ModelSource, "hasKey">;
+export type StoredSource = Omit<ModelSource, "hasKey"> & { keyRef?: string };
 
 /** A tool as the server described it. The schema stays here, never in the page. */
 export interface StoredTool extends ConnectionTool {
@@ -85,10 +85,11 @@ export interface StoredConnection
   /** Missing in a file saved before presets: that reads as "custom". */
   preset?: ConnectionPreset;
   tools: StoredTool[];
+  keyRef?: string;
 }
 
 /** A mail account as kept on disk. The password lives in the keychain, never here. */
-export type StoredMail = Omit<MailAccount, "hasPassword">;
+export type StoredMail = Omit<MailAccount, "hasPassword"> & { keyRef?: string };
 
 /** What the checks keep between runs, so a restart never gives extra ones. */
 export interface CheckCounters {
@@ -482,20 +483,24 @@ export class Store {
    * from the main process after it connected, never from the page. A read the
    * person allowed for good is dropped here when the tool is no longer a read.
    */
-  saveConnection(input: {
-    id?: string;
-    name: string;
-    baseUrl: string;
-    preset?: ConnectionPreset;
-    tools: StoredTool[];
-  }): StoredConnection {
+  saveConnection(
+    input: {
+      id?: string;
+      name: string;
+      baseUrl: string;
+      preset?: ConnectionPreset;
+      tools: StoredTool[];
+    },
+    keyRef?: string,
+  ): StoredConnection {
     const state = this.read();
     const list = state.connections ?? [];
     const existing = list.find((c) => c.id === input.id);
     if (nameTaken(list, input.name, existing?.id))
       throw new Error(DUPLICATE_NAME);
     const next: StoredConnection = {
-      id: existing?.id ?? randomUUID(),
+      id: existing?.id ?? keyRef ?? randomUUID(),
+      keyRef: keyRef ?? existing?.keyRef,
       name: input.name,
       baseUrl: input.baseUrl,
       ...(input.preset &&
@@ -515,7 +520,9 @@ export class Store {
     state.assistants = state.assistants.map((a) => ({
       ...a,
       connectionTools: keptTools(
-        a.connectionTools,
+        existing && existing.baseUrl !== next.baseUrl
+          ? a.connectionTools.filter((t) => !t.startsWith(`${next.id}:`))
+          : a.connectionTools,
         a.connections,
         state.connections ?? [],
       ),
@@ -573,14 +580,17 @@ export class Store {
    * Saves a mail account. The password is never here: the caller keeps it in
    * the keychain. A name is unique among the accounts, whatever its case.
    */
-  saveMailAccount(input: {
-    id?: string;
-    name: string;
-    host: string;
-    port: number;
-    username: string;
-    ownNetwork: boolean;
-  }): StoredMail {
+  saveMailAccount(
+    input: {
+      id?: string;
+      name: string;
+      host: string;
+      port: number;
+      username: string;
+      ownNetwork: boolean;
+    },
+    keyRef?: string,
+  ): StoredMail {
     const state = this.read();
     const list = state.mail ?? [];
     const existing = list.find((m) => m.id === input.id);
@@ -593,7 +603,8 @@ export class Store {
     )
       throw new Error("Another mail account already has that name.");
     const next: StoredMail = {
-      id: existing?.id ?? randomUUID(),
+      id: existing?.id ?? keyRef ?? randomUUID(),
+      keyRef: keyRef ?? existing?.keyRef,
       name: input.name,
       host: input.host,
       port: input.port,
@@ -607,6 +618,19 @@ export class Store {
       if (list.length >= MAX_MAIL)
         throw new Error(`You can have up to ${MAX_MAIL} mail accounts.`);
       state.mail = [...list, next];
+    }
+    if (
+      existing &&
+      (existing.host !== next.host ||
+        existing.port !== next.port ||
+        existing.username !== next.username ||
+        existing.ownNetwork !== next.ownNetwork)
+    ) {
+      state.assistants = state.assistants.map((a) =>
+        a.mailReads
+          ? { ...a, mailReads: a.mailReads.filter((id) => id !== next.id) }
+          : a,
+      );
     }
     this.write(state);
     return next;
@@ -661,7 +685,7 @@ export class Store {
     return found;
   }
 
-  saveSource(input: ModelSourceInput): StoredSource {
+  saveSource(input: ModelSourceInput, keyRef?: string): StoredSource {
     const state = this.read();
     if (!PRESET_IDS.includes(input.preset))
       throw new Error("That model source is not known.");
@@ -675,6 +699,7 @@ export class Store {
     if (existing) {
       const next: StoredSource = {
         ...existing,
+        keyRef: keyRef ?? existing.keyRef,
         preset: preset.id,
         name,
         baseUrl,
@@ -691,7 +716,8 @@ export class Store {
       throw new Error(`You can have up to ${MAX_SOURCES} model sources.`);
     }
     const created: StoredSource = {
-      id: randomUUID(),
+      id: keyRef ?? randomUUID(),
+      keyRef,
       preset: preset.id,
       name,
       baseUrl,

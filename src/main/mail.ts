@@ -18,7 +18,7 @@ import {
 } from "./imap";
 import { cleanLine, parseMessage, readHeaders } from "./mime";
 import type { ToolSpec } from "./models";
-import type { Secrets } from "./secrets";
+import { keyRef, type Secrets } from "./secrets";
 import { type SeenKind, whyAfter } from "./seen";
 import type { Store, StoredMail } from "./store";
 import type { PlannedCall } from "./tools";
@@ -463,7 +463,8 @@ export function showMail(
   account: StoredMail,
   hasPassword: boolean,
 ): MailAccount {
-  return { ...account, hasPassword };
+  const { keyRef: _ref, ...fields } = account;
+  return { ...fields, hasPassword };
 }
 
 /** Checking, saving and removing mail accounts, and reading on them. */
@@ -477,7 +478,7 @@ export class MailService {
   list(): MailAccount[] {
     return this.deps.store
       .mailAccounts()
-      .map((m) => showMail(m, this.deps.secrets.has(m.id)));
+      .map((m) => showMail(m, this.deps.secrets.has(keyRef(m))));
   }
 
   private client(
@@ -539,7 +540,7 @@ export class MailService {
     const password =
       typed ||
       (sameServer && before
-        ? await this.deps.secrets.get(before.id)
+        ? await this.deps.secrets.get(keyRef(before))
         : undefined);
     if (!password)
       throw new Error(
@@ -570,34 +571,26 @@ export class MailService {
     const { fields, password, typed, before } = await this.prepare(input);
     // It must work before it is kept.
     await this.client(fields, async () => password).check();
-    const saved = this.deps.store.saveMailAccount(fields);
-    try {
-      if (before && !typed) {
-        const same =
-          before.host === saved.host &&
-          before.port === saved.port &&
-          before.username === saved.username &&
-          before.ownNetwork === saved.ownNetwork;
-        if (!same) this.deps.secrets.remove(saved.id);
-      }
-      if (typed) await this.deps.secrets.set(saved.id, typed);
-    } catch (error) {
-      if (!before) this.deps.store.removeMailAccount(saved.id);
-      throw error;
-    }
-    return showMail(saved, this.deps.secrets.has(saved.id));
+    const saved = await this.deps.secrets.commit(
+      before,
+      () => this.deps.store.mailAccounts().find((m) => m.id === before?.id),
+      typed || undefined,
+      (ref) => this.deps.store.saveMailAccount(fields, ref),
+    );
+    return showMail(saved, this.deps.secrets.has(keyRef(saved)));
   }
 
   remove(id: string): void {
+    const entry = this.deps.store.mailAccounts().find((item) => item.id === id);
     this.deps.store.removeMailAccount(id);
-    this.deps.secrets.remove(id);
+    if (entry) this.deps.secrets.remove(keyRef(entry));
   }
 
   // The reader the gate uses. Each call signs in on its own and signs out.
   private reading(account: StoredMail, signal?: AbortSignal): ImapClient {
     return this.client(
       account,
-      () => this.deps.secrets.get(account.id),
+      () => this.deps.secrets.get(keyRef(account)),
       signal,
     );
   }

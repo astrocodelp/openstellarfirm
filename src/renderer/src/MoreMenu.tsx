@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from "react";
+import { Icon } from "./ui";
 
 /**
  * A button that opens a short menu of actions: the menu button pattern. It
@@ -125,6 +126,7 @@ export function MoreMenu({
         ref={setButton}
         type="button"
         className="btn more-btn"
+        title={label}
         id={`${id}-button`}
         aria-haspopup="menu"
         aria-expanded={open}
@@ -132,21 +134,8 @@ export function MoreMenu({
         onClick={() => (open ? close(true) : show(0))}
         onKeyDown={onButtonKey}
       >
-        {label}
-        <svg
-          width={14}
-          height={14}
-          viewBox="0 0 24 24"
-          fill="none"
-          stroke="currentColor"
-          strokeWidth="1.8"
-          strokeLinecap="round"
-          strokeLinejoin="round"
-          aria-hidden="true"
-          className="more-caret"
-        >
-          <path d="m6 9 6 6 6-6" />
-        </svg>
+        <span className="visually-hidden">{label}</span>
+        <Icon name="more" size={20} />
       </button>
       {open ? (
         <div

@@ -19,7 +19,12 @@ import {
 import { resolveAddress } from "../shared/address";
 import { headerOf, presetOf } from "../shared/catalog";
 import { checkSettings } from "../shared/checks";
-import { cloudCopyUrl, cloudHomeUrl, MAX_LINK_WINDOWS } from "../shared/cloud";
+import {
+  cloudCopyUrl,
+  cloudHomeUrl,
+  cloudPages,
+  MAX_LINK_WINDOWS,
+} from "../shared/cloud";
 import { sentMessages } from "../shared/context";
 import type { DeskPetConfig } from "../shared/desk-pets";
 import { isLocalEndpoint } from "../shared/endpoint";
@@ -29,6 +34,7 @@ import { isPetVoiceId, type PetVoiceId } from "../shared/pets/kinds";
 import { petRoleId } from "../shared/pets/lines";
 import { systemPrompt } from "../shared/prompt";
 import { type Theme, windowBackground } from "../shared/theme";
+import { serverFile } from "../shared/transfer";
 import {
   type ApprovalCard,
   type AppState,
@@ -124,7 +130,7 @@ import { Reader, ReaderError, registerReaderScheme } from "./reader";
 import { type DraftModel, registerRecording } from "./recording/service";
 import { electronScreen } from "./screen-capture";
 import { searchQuery, searchStore } from "./search";
-import { keychainUsable, Secrets } from "./secrets";
+import { keychainUsable, keyRef, Secrets } from "./secrets";
 import { newSeen, type Seen } from "./seen";
 import { SerialChooser } from "./serial-chooser";
 import {
@@ -133,6 +139,7 @@ import {
   serialPermissionAllowed,
 } from "./serial-rules";
 import { modelsOf } from "./source-models";
+import type { StoredSource } from "./store";
 import { Store } from "./store";
 import {
   askedMessage,
@@ -321,8 +328,9 @@ function handle<T>(
   });
 }
 
-function withKey(source: Omit<ModelSource, "hasKey">): ModelSource {
-  return { ...source, hasKey: secrets.has(source.id) };
+function withKey(source: StoredSource): ModelSource {
+  const { keyRef: _ref, ...fields } = source;
+  return { ...fields, hasKey: secrets.has(keyRef(source)) };
 }
 
 async function state(): Promise<AppState> {
@@ -346,19 +354,23 @@ async function saveSource(input: ModelSourceInput): Promise<ModelSource> {
   const before = input.id
     ? store.sources().find((s) => s.id === input.id)
     : undefined;
-  if (preset.needsKey && !key && !(before && secrets.has(before.id))) {
+  const same =
+    before &&
+    before.baseUrl === resolveAddress(preset.id, input) &&
+    before.preset === preset.id;
+  if (
+    preset.needsKey &&
+    !key &&
+    !(same && before && secrets.has(keyRef(before)))
+  ) {
     throw new Error(`Paste your ${preset.name} key.`);
   }
-  const saved = store.saveSource(input);
-  try {
-    // A saved key only ever goes to the address it was saved with.
-    if (before && before.baseUrl !== saved.baseUrl && !key)
-      secrets.remove(saved.id);
-    if (key) await secrets.set(saved.id, key);
-  } catch (error) {
-    if (!before) store.removeSource(saved.id);
-    throw error;
-  }
+  const saved = await secrets.commit(
+    before,
+    () => store.sources().find((s) => s.id === before?.id),
+    key || (same ? undefined : null),
+    (ref) => store.saveSource(input, ref),
+  );
   return withKey(saved);
 }
 
@@ -628,7 +640,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     : undefined;
   if (!source)
     throw new ModelError("No model is set up yet. Add one in Models.");
-  const apiKey = await secrets.get(source.id);
+  const apiKey = await secrets.get(keyRef(source));
   // Aside is lent to an answer or a question from another assistant, never
   // to a check: its reads would start a program while no one is there.
   const asideRun = kind === "check" ? undefined : await aside.forAnswer(signal);
@@ -758,7 +770,7 @@ async function draftModel(
     ? store.sources().find((s) => s.id === sourceId)
     : undefined;
   if (!source) throw new Error("No model is set up yet. Add one in Models.");
-  const apiKey = await secrets.get(source.id);
+  const apiKey = await secrets.get(keyRef(source));
   const model =
     pickedSourceId === undefined
       ? (assistant.model ?? source.model)
@@ -843,7 +855,7 @@ async function plainTurn(assistant: Assistant, signal: AbortSignal) {
     : undefined;
   if (!source)
     throw new ModelError("No model is set up yet. Add one in Models.");
-  const apiKey = await secrets.get(source.id);
+  const apiKey = await secrets.get(keyRef(source));
   return (messages: WireMessage[]) =>
     streamTurn({
       baseUrl: source.baseUrl,
@@ -1142,11 +1154,25 @@ function giveUpChecks(window: BrowserWindow): void {
   }
 }
 
+// Names and instructions are free text. Block a saved credential pasted there.
+async function checkTransfer(file: unknown) {
+  const keys = await savedKeys();
+  const contains = (v: unknown): boolean =>
+    typeof v === "string"
+      ? keys.some((k) => k && v.includes(k))
+      : !!v && typeof v === "object" && Object.values(v).some(contains);
+  if (contains(file))
+    throw new Error(
+      "The export contains a saved credential. Remove it from the name, instructions or address first.",
+    );
+}
+
 async function exportAssistant(
   window: BrowserWindow,
   id: string,
 ): Promise<boolean> {
   const file = store.exportFile(id);
+  await checkTransfer(file);
   const picked = await dialog.showSaveDialog(window, {
     title: "Export as a file",
     defaultPath: `${file.name.replace(/[^\w -]+/g, "").trim() || "assistant"}.assistant.json`,
@@ -1240,9 +1266,9 @@ async function exportChat(window: BrowserWindow, id: string): Promise<boolean> {
 /** Every key the app keeps, opened only so an export can leave each one out. */
 async function savedKeys(): Promise<string[]> {
   const ids = [
-    ...store.sources().map((s) => s.id),
-    ...store.connections().map((c) => c.id),
-    ...store.mailAccounts().map((m) => m.id),
+    ...store.sources().map(keyRef),
+    ...store.connections().map(keyRef),
+    ...store.mailAccounts().map(keyRef),
   ];
   const keys: string[] = [];
   for (const id of ids) {
@@ -1339,9 +1365,12 @@ async function addFolder(
 
 /** Opens StellarFirm in the person's browser. The address is built here. */
 async function openCloud(target: unknown, assistantId: unknown): Promise<void> {
+  if (typeof target === "string" && Object.hasOwn(cloudPages, target))
+    return shell.openExternal(cloudPages[target as keyof typeof cloudPages]);
   if (target === "home") return shell.openExternal(cloudHomeUrl());
   if (target === "copy" && typeof assistantId === "string") {
     const file = store.exportFile(assistantId);
+    await checkTransfer(file);
     return shell.openExternal(
       process.platform === "win32"
         ? cloudCopyUrl(file, MAX_LINK_WINDOWS)
@@ -1421,6 +1450,21 @@ function register(window: BrowserWindow): void {
     // Its computer goes with it, even one turned off; the exchange folder
     // stays in the data folder. Without Docker nothing is run.
     void computers.remove(str(id)).catch(() => {});
+  });
+  handle(IPC.exportConnections, async (_e, ids: unknown) => {
+    const file = serverFile(connections.list(), ids);
+    await checkTransfer(file);
+    const picked = await dialog.showSaveDialog(window, {
+      title: "Export MCP connections",
+      defaultPath: "StellarFirm.mcp.json",
+      filters: [{ name: "MCP setup", extensions: ["json"] }],
+    });
+    if (picked.canceled || !picked.filePath) return false;
+    writePrivateExport(
+      withExtension(picked.filePath, "json", existsSync),
+      JSON.stringify(file, null, 2),
+    );
+    return true;
   });
   handle(IPC.exportAssistant, (_e, id: unknown) =>
     exportAssistant(window, str(id)),
@@ -1535,8 +1579,9 @@ function register(window: BrowserWindow): void {
   );
   handle(IPC.saveSource, (_e, input: ModelSourceInput) => saveSource(input));
   handle(IPC.removeSource, (_e, id: string) => {
+    const ref = keyRef(store.source(id));
     store.removeSource(id);
-    secrets.remove(id);
+    secrets.remove(ref);
   });
   handle(IPC.probeModels, (_e, input: unknown) => {
     const probe = probeInput(input);
@@ -1549,7 +1594,7 @@ function register(window: BrowserWindow): void {
     const preset = presetOf(source.preset);
     // Suggestions need no key and send nothing.
     if (!preset.lists) return modelsOf(preset, source.baseUrl, undefined);
-    const key = await secrets.get(source.id);
+    const key = await secrets.get(keyRef(source));
     if (!key && !isLocalEndpoint(source.baseUrl) && preset.needsKey) {
       throw new Error("This source has no key saved. Add it again.");
     }

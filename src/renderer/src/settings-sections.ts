@@ -28,7 +28,11 @@ export const SETTINGS_SECTIONS = [
     title: "Approvals",
     keywords: "always allow sites reads forget ask",
   },
-  { id: "cloud", title: "StellarFirm cloud", keywords: "card sidebar" },
+  {
+    id: "cloud",
+    title: "StellarFirm cloud",
+    keywords: "card sidebar marketplace a2a deploy",
+  },
   {
     id: "aside",
     title: "Aside browser",
@@ -78,7 +82,8 @@ export const SETTINGS_PAGES = [
     id: "connections",
     title: "Connections",
     group: 2,
-    keywords: "mcp server tools services github composio link",
+    keywords:
+      "mcp server tools services github composio link cloud transfer integrations",
     sections: [],
   },
   {

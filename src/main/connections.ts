@@ -21,7 +21,7 @@ import { fitsCard } from "../shared/visible-text";
 import { FolderError } from "./folders";
 import { COMPOSIO_MCP_URL, McpClient, McpError, plain } from "./mcp";
 import type { ToolAnnotations, ToolSpec } from "./models";
-import type { Secrets } from "./secrets";
+import { keyRef, type Secrets } from "./secrets";
 import { type SeenKind, whyAfter } from "./seen";
 import {
   DUPLICATE_NAME,
@@ -384,7 +384,7 @@ export class ConnectionService {
       ? this.deps.store.connections().find((c) => c.id === input.id)
       : undefined;
     if (!before || before.baseUrl !== baseUrl) return undefined;
-    return this.deps.secrets.get(before.id);
+    return this.deps.secrets.get(keyRef(before));
   }
 
   /**
@@ -502,35 +502,36 @@ export class ConnectionService {
       throw new Error(DUPLICATE_NAME);
     // The tools are read from the server now: nothing the page sends is kept.
     const { baseUrl, tools } = await this.look(input, preset);
-    const saved = this.deps.store.saveConnection({
-      ...(before ? { id: before.id } : {}),
-      name,
-      baseUrl,
-      preset,
-      tools,
-    });
-    try {
-      // A saved key only ever goes to the address it was saved with.
-      if (before && before.baseUrl !== saved.baseUrl && !typed)
-        this.deps.secrets.remove(saved.id);
-      if (typed) await this.deps.secrets.set(saved.id, typed);
-    } catch (error) {
-      if (!before) this.deps.store.removeConnection(saved.id);
-      throw error;
-    }
-    return showConnection(saved, this.deps.secrets.has(saved.id));
+    const saved = await this.deps.secrets.commit(
+      before,
+      () => this.deps.store.connections().find((c) => c.id === before?.id),
+      typed || (before?.baseUrl === baseUrl ? undefined : null),
+      (ref) =>
+        this.deps.store.saveConnection(
+          {
+            ...(before ? { id: before.id } : {}),
+            name,
+            baseUrl,
+            preset,
+            tools,
+          },
+          ref,
+        ),
+    );
+    return showConnection(saved, this.deps.secrets.has(keyRef(saved)));
   }
 
   remove(id: string): void {
+    const entry = this.deps.store.connections().find((item) => item.id === id);
     this.deps.store.removeConnection(id);
-    this.deps.secrets.remove(id);
+    if (entry) this.deps.secrets.remove(keyRef(entry));
   }
 
   /** The tools of the page's list, with whether each one has a key saved. */
   list(): Connection[] {
     return this.deps.store
       .connections()
-      .map((c) => showConnection(c, this.deps.secrets.has(c.id)));
+      .map((c) => showConnection(c, this.deps.secrets.has(keyRef(c))));
   }
 
   /**
@@ -544,7 +545,7 @@ export class ConnectionService {
       if (!client) {
         client = this.client(
           connection.baseUrl,
-          await this.deps.secrets.get(connection.id),
+          await this.deps.secrets.get(keyRef(connection)),
           presetOf(connection),
           signal,
         );
