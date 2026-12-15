@@ -1,7 +1,7 @@
 {
   "name": "openstellarfirm",
   "productName": "OpenStellarFirm",
-  "version": "0.3.0-rc.1",
+  "version": "0.3.0-rc.2",
   "private": true,
   "description": "OpenStellarFirm, a desktop app for personal AI assistants that run on your own computer, on your own model. Nothing is saved in a cloud.",
   "license": "SEE LICENSE IN LICENSE",
@@ -62,11 +62,11 @@
     "@biomejs/biome": "2.6.8",
     "@fontsource-variable/geist": "^5.3.0",
     "@fontsource-variable/geist-mono": "^5.3.0",
-    "@types/node": "22.20.4",
-    "@types/react": "^19.3.0",
+    "@types/node": "26.6.11",
+    "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "6.3.0",
-    "electron": "45.3.4",
+    "electron": "45.7.0",
     "electron-builder": "26.18.0",
     "esbuild": "^0.28.2",
     "pdfjs-dist": "6.5.438",
@@ -74,7 +74,7 @@
     "react-dom": "19.3.1",
     "tesseract.js": "7.0.0",
     "typescript": "7.0.2",
-    "vite": "8.3.8",
-    "vitest": "5.1.1"
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
   }
 }

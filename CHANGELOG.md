@@ -7,6 +7,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0-rc.2] - 2026-12-15
+
+### Changed
+
+- Updated the desktop runtime to Electron 45.7.0 on macOS and Windows.
+- Updated Vite, Vitest, Node and React types, and the build and release workflows.
+
 ## [0.3.0-rc.1] - 2026-12-15
 
 ### Added
@@ -381,7 +388,8 @@ product name was set used `~/.config/openstellarfirm`.
   scripts pin their build images by digest, and a release build runs only in
   a Fly app named for it (there is no default).
 
-[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.1...HEAD
+[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.2...HEAD
+[0.3.0-rc.2]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.1...v0.3.0-rc.2
 [0.3.0-rc.1]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...v0.3.0-rc.1
 [0.2.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/astrocodelp/openstellarfirm/releases/tag/v0.1.0
