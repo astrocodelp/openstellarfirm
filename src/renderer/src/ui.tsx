@@ -75,6 +75,28 @@ export function Nova({ size = 72 }: { size?: number }) {
 }
 
 const ICONS = {
+  write: (
+    <path d="M4 20l4.7-1 11-11a2 2 0 0 0 0-3l-.7-.7a2 2 0 0 0-3 0l-11 11L4 20zm10-13 3 3" />
+  ),
+  globe: (
+    <>
+      <circle cx="12" cy="12" r="9" />
+      <ellipse cx="12" cy="12" rx="4" ry="9" />
+      <path d="M3 12h18" />
+    </>
+  ),
+  plan: (
+    <path d="m3 6 1.5 1.5L7 5m3 1h11M3 12l1.5 1.5L7 11m3 1h11M3 18l1.5 1.5L7 17m3 1h11" />
+  ),
+  insert: <path d="M19 18 5 5m0 11V5h11" />,
+  more: (
+    <g fill="currentColor" stroke="none">
+      <circle cx="5" cy="12" r="1.7" />
+      <circle cx="12" cy="12" r="1.7" />
+      <circle cx="19" cy="12" r="1.7" />
+    </g>
+  ),
+
   plus: <path d="M12 5v14M5 12h14" />,
   check: <path d="m5 12 5 5 9-10" />,
   back: <path d="M19 12H5M11 6l-6 6 6 6" />,

@@ -1,6 +1,7 @@
 import { realpath } from "node:fs/promises";
 import { basename, dirname, isAbsolute, join, relative } from "node:path";
 import { folderOperation } from "./folder-handle";
+import { MAX_RESULT_CHARS } from "./tool-result";
 
 /**
  * The folder tools: what an assistant can do in the folders the person picked.
@@ -50,7 +51,7 @@ const READABLE_DOT_NAMES = new Set([
   ".editorconfig",
 ]);
 const SKIPPED_FOLDERS = new Set(["node_modules", ".git"]);
-const MAX_READ_CHARS = 60_000;
+
 const MAX_WRITE_CHARS = 512 * 1024;
 const MAX_WRITE_BYTES = 25 * 1024 * 1024;
 
@@ -236,7 +237,16 @@ export async function listFolder(
 export async function readFile(
   folders: string[],
   modelPath: unknown,
+  offset: unknown = 0,
+  search?: unknown,
 ): Promise<string> {
+  if (typeof offset !== "number" || !Number.isSafeInteger(offset) || offset < 0)
+    throw new FolderError("Use a non-negative whole number for offset.");
+  if (
+    search !== undefined &&
+    (typeof search !== "string" || !search.trim() || search.length > 500)
+  )
+    throw new FolderError("Search for 1 to 500 characters of text.");
   const at = locate(folders, modelPath);
   const real = await existing(at);
   let bytes: Buffer;
@@ -255,9 +265,25 @@ export async function readFile(
     );
   }
   const text = bytes.toString("utf8");
-  return text.length > MAX_READ_CHARS
-    ? `${text.slice(0, MAX_READ_CHARS)}\n(The file goes on; only the first part is shown.)`
-    : text;
+  if (offset > text.length)
+    throw new FolderError("That offset is past the end of the file.");
+  if (typeof search === "string") {
+    const match = text.indexOf(search, offset);
+    if (match < 0) return "No exact match from this offset.";
+    const before = text
+      .slice(Math.max(0, match - 400), match)
+      .replace(/^[\uDC00-\uDFFF]/, "");
+    const after = text
+      .slice(match, match + search.length + 400)
+      .replace(/[\uD800-\uDBFF]$/, "");
+    return `Match at offset ${match}. Repeat this search with offset ${match + search.length} for another match.\n${before}${after}`;
+  }
+  if (text.length - offset <= MAX_RESULT_CHARS) return text.slice(offset);
+  // Reserve room for the continuation hint, even for one very long line.
+  const page = text
+    .slice(offset, offset + MAX_RESULT_CHARS - 100)
+    .replace(/[\uD800-\uDBFF]$/, "");
+  return `${page}\n(File continues. Call read_file with offset ${offset + page.length}.)`;
 }
 
 export async function findFiles(

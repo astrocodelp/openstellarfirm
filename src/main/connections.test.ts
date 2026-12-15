@@ -768,6 +768,29 @@ describe("the service", () => {
   afterEach(() => rmSync(dir, { recursive: true, force: true }));
   const service = () => new ConnectionService({ store, secrets, fetchImpl });
 
+  it("leaves an existing destination intact if a replacement key fails to seal", async () => {
+    const saved = await service().save({
+      name: "Notes",
+      baseUrl: "https://notes.example.com/mcp",
+      apiKey: "original",
+    });
+    secrets = new Secrets(join(dir, "keys.json"), {
+      ...box,
+      seal: async () => {
+        throw new Error("seal failed");
+      },
+    });
+    await expect(
+      service().save({
+        ...saved,
+        baseUrl: "https://second.example.com/mcp",
+        apiKey: "replacement",
+      }),
+    ).rejects.toThrow("seal failed");
+    expect(service().list()[0]?.baseUrl).toBe(saved.baseUrl);
+    expect(await secrets.get(saved.id)).toBe("original");
+  });
+
   it("checks without saving, and shows reads only where the name and the hint agree", async () => {
     const found = await service().check({
       name: "n",

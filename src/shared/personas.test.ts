@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { PERSONAS } from "../renderer/src/personas";
 import { MAX_SUMMARY, readAssistantFile } from "./assistant-file";
 import { SKILLS } from "./catalog";
-import { isCategory } from "./gallery";
+import { findPersonas, isCategory } from "./gallery";
 import { CATEGORIES } from "./skill-library";
 import { PET_COLORS, PET_IDS } from "./types";
 
@@ -49,6 +49,40 @@ describe("personas folder", () => {
         title,
       ).toBe(true);
     }
+  });
+
+  it("features Model Trainer and makes it discoverable by platform and task", () => {
+    expect(PERSONAS[0]?.id).toBe("model-trainer");
+    const entries = PERSONAS.map((p) => ({
+      ...p,
+      name: p.assistant.name,
+      skills: p.assistant.skills,
+    }));
+    for (const term of [
+      "Colab",
+      "Kaggle",
+      "Hugging Face",
+      "RunPod",
+      "LoRA",
+      "training budget",
+      "JSONL",
+    ]) {
+      expect(findPersonas(entries, term)[0]?.id, term).toBe("model-trainer");
+    }
+  });
+
+  it("includes no-spend training guidance even without the new library skills", () => {
+    const raw = loaded.find((p) => p.name === "model-trainer.json")?.raw;
+    const { assistant } = readAssistantFile(raw);
+    expect(assistant.skills).toEqual(
+      expect.arrayContaining(["plan", "code", "check-numbers"]),
+    );
+    expect(assistant.brief).toContain("Default to zero spend");
+    expect(assistant.brief).toContain(
+      "Never upload data, start jobs or spend money",
+    );
+    expect(assistant.brief).toContain("held-out");
+    expect(assistant.brief).toContain("shutdown");
   });
 
   it("passes the same checks as an import, field by field", () => {

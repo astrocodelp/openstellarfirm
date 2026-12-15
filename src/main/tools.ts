@@ -8,6 +8,7 @@ import {
   saveNewFile,
   shortName,
 } from "./folders";
+import { localCall, localTools } from "./local-tools";
 import type { ToolSpec } from "./models";
 import { SCREEN_TOOL } from "./screen";
 import { type SeenKind, whyAfter } from "./seen";
@@ -29,6 +30,7 @@ import { checkWebAddress, readWebPage, type WebDeps, WebError } from "./web";
 
 export type ToolAssistant = Pick<Assistant, "folders" | "web" | "sites"> & {
   screen?: boolean;
+  skills?: string[];
 };
 
 /** What a planned call needs from the person before it may run. */
@@ -82,10 +84,20 @@ const FOLDER_TOOLS: ToolSpec[] = [
       idempotentHint: true,
       openWorldHint: false,
     },
-    description: "Read a text file.",
+    description:
+      "Read a text file in pages or find an exact, case-sensitive match with surrounding text.",
     parameters: {
       type: "object",
       properties: {
+        offset: {
+          type: "integer",
+          description:
+            "Start at this zero-based UTF-16 offset. Use the offset returned by the previous call.",
+        },
+        search: {
+          ...text,
+          description: "Optional literal text to find, up to 500 characters.",
+        },
         path: { ...text, description: "Folder name, then the path inside it." },
       },
       required: ["path"],
@@ -156,6 +168,7 @@ export function toolsFor(assistant: ToolAssistant): ToolSpec[] {
     ...(assistant.folders.length > 0 ? FOLDER_TOOLS : []),
     ...(assistant.web ? [WEB_TOOL] : []),
     ...(assistant.screen ? [SCREEN_TOOL] : []),
+    ...localTools(assistant.skills),
   ];
 }
 
@@ -198,6 +211,8 @@ export function planCall(
   if (!offered || name === SCREEN_TOOL.name)
     throw new FolderError("That tool is not available here.");
   const args = parse(rawArguments);
+  const local = localCall(name, args);
+  if (local) return local;
   const { folders } = assistant;
 
   if (name === "list_folder") {
@@ -211,9 +226,13 @@ export function planCall(
   if (name === "read_file") {
     const file = shortName(args.path);
     return {
-      label: `Read ${file}`,
-      doing: `Reading ${file}`,
-      run: () => readFile(folders, args.path),
+      label: args.search
+        ? `Searched inside ${file}`
+        : args.offset
+          ? `Continued reading ${file}`
+          : `Read ${file}`,
+      doing: args.search ? `Searching inside ${file}` : `Reading ${file}`,
+      run: () => readFile(folders, args.path, args.offset, args.search),
     };
   }
   if (name === "find_files") {

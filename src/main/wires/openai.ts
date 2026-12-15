@@ -16,7 +16,7 @@ import {
   type ModelCall,
   ModelError,
   notAService,
-  SseParser,
+  sseData,
   type ToolCall,
   type TurnEvent,
   tokens,
@@ -191,9 +191,6 @@ export async function* streamOpenAi(
   if (!response.ok) throw await failure(response, call.apiKey);
   if (!response.body) throw new ModelError("The model sent no answer.");
 
-  const parser = new SseParser();
-  const decoder = new TextDecoder();
-  const reader = response.body.getReader();
   const calls = new Map<number, ToolCall>();
   const finish = (): TurnEvent | undefined => {
     const ready = [...calls.entries()]
@@ -202,44 +199,33 @@ export async function* streamOpenAi(
       .filter((value) => value.name);
     return ready.length > 0 ? { type: "calls", calls: ready } : undefined;
   };
-  try {
-    for (;;) {
-      const { done, value } = await reader.read();
-      if (done) break;
-      for (const data of parser.push(decoder.decode(value, { stream: true }))) {
-        if (data === "[DONE]") {
-          const last = finish();
-          if (last) yield last;
-          return;
-        }
-        const delta = deltaOf(data);
-        if (!delta) continue;
-        if (typeof delta.content === "string" && delta.content) {
-          yield { type: "text", text: delta.content };
-        }
-        for (const piece of delta.tool_calls ?? []) {
-          const index =
-            typeof piece.index === "number" ? piece.index : calls.size;
-          const current = calls.get(index) ?? {
-            id: "",
-            name: "",
-            arguments: "",
-          };
-          if (typeof piece.id === "string") current.id = piece.id;
-          if (typeof piece.function?.name === "string") {
-            current.name += piece.function.name;
-          }
-          if (typeof piece.function?.arguments === "string") {
-            current.arguments += piece.function.arguments;
-          }
-          calls.set(index, current);
-        }
-      }
+  for await (const data of sseData(response, call.signal)) {
+    if (data === "[DONE]") {
+      const last = finish();
+      if (last) yield last;
+      return;
     }
-  } catch (error) {
-    throw unreachable(error);
-  } finally {
-    reader.releaseLock();
+    const delta = deltaOf(data);
+    if (!delta) continue;
+    if (typeof delta.content === "string" && delta.content) {
+      yield { type: "text", text: delta.content };
+    }
+    for (const piece of delta.tool_calls ?? []) {
+      const index = typeof piece.index === "number" ? piece.index : calls.size;
+      const current = calls.get(index) ?? {
+        id: "",
+        name: "",
+        arguments: "",
+      };
+      if (typeof piece.id === "string") current.id = piece.id;
+      if (typeof piece.function?.name === "string") {
+        current.name += piece.function.name;
+      }
+      if (typeof piece.function?.arguments === "string") {
+        current.arguments += piece.function.arguments;
+      }
+      calls.set(index, current);
+    }
   }
   const last = finish();
   if (last) yield last;

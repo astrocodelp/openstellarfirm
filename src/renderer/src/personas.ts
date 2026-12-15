@@ -24,7 +24,12 @@ const files = import.meta.glob("../../../personas/*.json", {
 }) as Record<string, unknown>;
 
 export const PERSONAS: Persona[] = Object.keys(files)
-  .sort()
+  // Feature Model Trainer first, keeping the rest in filename order.
+  .sort(
+    (a, b) =>
+      Number(b.endsWith("/model-trainer.json")) -
+        Number(a.endsWith("/model-trainer.json")) || a.localeCompare(b),
+  )
   .flatMap((path) => {
     try {
       const raw = files[path];

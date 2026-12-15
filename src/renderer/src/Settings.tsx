@@ -1,4 +1,4 @@
-import { type ReactNode, useEffect, useRef } from "react";
+import { type ReactNode, useEffect, useRef, useState } from "react";
 import { SEND_KEYS, TEXT_SIZES } from "../../shared/preferences";
 import { THEMES, type Theme } from "../../shared/theme";
 import type { AppState, SendKey, TextSize } from "../../shared/types";
@@ -8,6 +8,7 @@ import { ConnectionsScreen } from "./Connections";
 import { DeskPetsScreen } from "./DeskPets";
 import { MailScreen } from "./Mail";
 import { ModelsScreen } from "./Models";
+import { SearchInput } from "./SearchInput";
 import { AsideSection } from "./SettingsAside";
 import { ApprovalsSection, DataSection } from "./SettingsData";
 import { MainAssistantSection } from "./SettingsMain";
@@ -19,9 +20,27 @@ import {
   isSettingsPage,
   pageTitle,
   SETTINGS_PAGES,
+  SETTINGS_SECTIONS,
   type SettingsPageId,
 } from "./settings-sections";
 import { crossFadeTheme, ScreenHead } from "./ui";
+import "./settings-native.css";
+
+const pageGlyphs: Record<SettingsPageId, string> = {
+  general:
+    "M3 7h8m6 0h4M3 17h4m6 0h8M17 7a3 3 0 1 1-6 0 3 3 0 1 1 6 0M13 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0",
+  models: "m12 2 10 5-10 5L2 7zM2 12l10 5 10-5M2 17l10 5 10-5",
+  connections:
+    "m10 14 4-4M7 11l-2 2a4 4 0 0 0 6 6l2-2M11 7l2-2a4 4 0 0 1 6 6l-2 2",
+  mail: "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 7l9 6 9-6",
+  aside: "M3 4h18v16H3zM3 9h18M6 6.5h.1m3 0h.1M7 12l2 2-2 2m5 0h4",
+  deskpets: "M12 2q2 8 9 10-7 2-9 10Q10 14 3 12q7-2 9-10ZM10.5 12h.1m3 0h.1",
+  accessibility:
+    "M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M3 8l9 1 9-1M12 9v5m-5 7 5-7 5 7",
+  reading: "M2 5h12M8 2v3M5 9q2 4 7 6M12 5Q10 13 3 17M12 21l5-12 5 12m-8-4h6",
+  backup: "M4 13v5q0 2 2 2h12q2 0 2-2v-5M12 3v12m-5-5 5 5 5-5",
+  updates: "M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0M12 16V7m-4 4 4-4 4 4",
+};
 
 interface SettingsHomeProps {
   state: AppState;
@@ -72,12 +91,31 @@ function escapeTarget(target: EventTarget | null) {
 
 /**
  * Settings: the one place where the app is set up. Its pages are listed on
- * its own left side (a row of buttons in a narrow window), and the open page
+ * its own left side (a menu in a narrow window), and the open page
  * scrolls beside the list, which never moves. Escape, or Back to chats, goes
  * back to the chats.
  */
 export function SettingsHome(props: SettingsHomeProps) {
   const { page } = props;
+  const [query, setQuery] = useState("");
+  const terms = query.toLowerCase().trim().split(/\s+/);
+  const pages = SETTINGS_PAGES.filter((p) => {
+    const sections = SETTINGS_SECTIONS.filter((s) =>
+      p.sections.some((id) => s.id === id),
+    );
+    const text = [
+      p.title,
+      p.keywords,
+      ...sections.flatMap((s) => [s.title, s.keywords]),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return terms.every((term) => text.includes(term));
+  });
+  function choose(id: SettingsPageId) {
+    setQuery("");
+    props.onPage(id, "list");
+  }
   const back = useRef(props.onBack);
   back.current = props.onBack;
   // Heard on the window, so it works wherever the focus is on the page, and
@@ -105,22 +143,66 @@ export function SettingsHome(props: SettingsHomeProps) {
         <button type="button" className="btn back-btn" onClick={props.onBack}>
           Back to chats
         </button>
+        <SearchInput
+          className="input"
+          aria-label="Search settings"
+          placeholder="Search settings"
+          value={query}
+          onValueChange={setQuery}
+          onEnter={() => {
+            if (pages[0]) choose(pages[0].id);
+          }}
+        />
+        <select
+          className="input settings-picker"
+          aria-label="Settings page"
+          value={pages.some((p) => p.id === page) ? page : ""}
+          disabled={!pages.length}
+          onChange={(event) => {
+            if (isSettingsPage(event.target.value)) choose(event.target.value);
+          }}
+        >
+          <option value="" disabled>
+            Choose page
+          </option>
+          {pages.map((p) => (
+            <option key={p.id} value={p.id}>
+              {p.title}
+            </option>
+          ))}
+        </select>
+        {!pages.length ? (
+          <span role="status" className="faint">
+            No matching settings
+          </span>
+        ) : null}
         <ul className="settings-pages">
-          {SETTINGS_PAGES.map((p, i) => (
+          {pages.map((p, i) => (
             <li
               key={p.id}
               data-starts={
-                i > 0 && p.group !== SETTINGS_PAGES[i - 1]?.group
-                  ? "true"
-                  : undefined
+                i > 0 && p.group !== pages[i - 1]?.group ? "true" : undefined
               }
             >
               <button
                 type="button"
                 className="nav-item settings-page"
                 aria-current={p.id === page ? "page" : undefined}
-                onClick={() => props.onPage(p.id, "list")}
+                onClick={() => choose(p.id)}
               >
+                <svg
+                  width="17"
+                  height="17"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.7"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
+                  <path d={pageGlyphs[p.id]} />
+                </svg>
                 {p.title}
               </button>
             </li>
@@ -262,12 +344,14 @@ function GeneralPage({
     <PageFrame page="general">
       <Section section="appearance">
         <Choices
+          segmented
           legend="Theme"
           value={settings.theme}
           options={THEMES.map((id) => ({ id, name: THEME_NAMES[id] }))}
           onPick={(theme) => void crossFadeTheme(theme, () => save({ theme }))}
         />
         <Choices
+          segmented
           legend="Text size"
           value={settings.textSize}
           options={TEXT_SIZES.map((id) => ({ id, name: SIZE_NAMES[id] }))}
@@ -277,6 +361,7 @@ function GeneralPage({
 
       <Section section="chat">
         <Choices
+          segmented
           legend="Send with"
           value={settings.sendWith}
           options={SEND_KEYS.map((id) => ({
@@ -311,8 +396,7 @@ function GeneralPage({
           <span>Show the StellarFirm card in the sidebar</span>
         </label>
         <p className="faint" id="cloud-card-note">
-          A link to StellarFirm's paid cloud, and nothing is sent unless you
-          click it.
+          Review agent and MCP exports or explore the A2A marketplace.
         </p>
       </Section>
 

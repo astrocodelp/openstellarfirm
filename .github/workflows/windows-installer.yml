@@ -1,0 +1,60 @@
+name: Test Windows installer
+
+# Run by hand on a clean Windows desktop. No signing secrets, tags or uploads.
+on: workflow_dispatch
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm package:win
+      - name: Install for the current user, launch twice and uninstall
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $installers = @(Get-ChildItem release -Filter 'OpenStellarFirm-*-win-x64.exe' -File)
+          if ($installers.Count -ne 1) { throw 'Expected one x64 installer' }
+          Get-FileHash $installers[0].FullName -Algorithm SHA256
+
+          function Invoke-Setup([string]$File) {
+            $setup = Start-Process -FilePath $File -ArgumentList '/S' -Wait -PassThru
+            if ($setup.ExitCode -ne 0) { throw "$File exited with $($setup.ExitCode)" }
+          }
+          $dir = Join-Path $env:LOCALAPPDATA 'Programs\openstellarfirm'
+          $app = Join-Path $dir 'OpenStellarFirm.exe'
+          $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'OpenStellarFirm.lnk'
+          if (Test-Path $dir) { throw 'Expected a clean runner' }
+          Invoke-Setup $installers[0].FullName
+          foreach ($file in @($app, $shortcut, "$dir\resources\folder-helper\folders.exe", "$dir\resources\app.asar")) {
+            if (!(Test-Path -LiteralPath $file -PathType Leaf)) { throw "Missing $file" }
+          }
+
+          foreach ($run in 1..2) {
+            Write-Host "Launch $run"
+            $process = Start-Process -FilePath $app -PassThru
+            $deadline = (Get-Date).AddSeconds(45)
+            do {
+              Start-Sleep -Milliseconds 500
+              $process.Refresh()
+              if ($process.HasExited) { throw 'Exited during startup' }
+              if ((Get-Date) -ge $deadline) { throw 'No responsive app window' }
+            } until ($process.MainWindowHandle -ne 0 -and $process.Responding)
+            Start-Sleep -Seconds 3
+            if (!$process.CloseMainWindow() -or !$process.WaitForExit(20000)) { throw 'Failed to quit cleanly' }
+          }
+
+          Invoke-Setup "$dir\Uninstall OpenStellarFirm.exe"
+          if ((Test-Path $app) -or (Test-Path $shortcut)) { throw 'Uninstall left the app or its Start shortcut behind' }

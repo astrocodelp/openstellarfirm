@@ -17,6 +17,7 @@ const KEYS = [
 
 const assistant = {
   folders: [{ name: "Notes", path: "/n", write: true }],
+  skills: ["plan", "write"],
   web: true,
   screen: true,
 } as unknown as Parameters<typeof toolsFor>[0];

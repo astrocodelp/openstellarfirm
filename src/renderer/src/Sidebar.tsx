@@ -1,10 +1,13 @@
-import { type ReactNode, useLayoutEffect, useRef } from "react";
+import { type ReactNode, useLayoutEffect, useRef, useState } from "react";
 import { plainLine } from "../../shared/markdown";
 import type { Assistant } from "../../shared/types";
 import { SearchGlyph } from "./Palette";
-import { Icon, Nova, OkLine, Pet } from "./ui";
+import { Icon, Nova, Pet } from "./ui";
+
+import "./shell.css";
 
 interface SidebarProps {
+  drafts: Record<string, string>;
   assistants: Assistant[];
   selected: string | null;
   /** The assistants that are answering right now. */
@@ -76,6 +79,8 @@ function useRowHighlight(selected: string | null, rows: unknown) {
 
 export function Sidebar(props: SidebarProps) {
   const { assistants, selected, busy, waiting, unread } = props;
+  const [compact, setCompact] = useState(false);
+  const toggleLabel = compact ? "Expand sidebar" : "Collapse sidebar";
   const highlight = useRowHighlight(selected, assistants);
   // Groups keep the order in which their first assistant was made.
   const groups = [...new Set(assistants.map((a) => a.group))];
@@ -83,33 +88,53 @@ export function Sidebar(props: SidebarProps) {
     if (waiting.has(a.id)) return "Waiting for your Approve";
     if (busy.has(a.id)) return "Working…";
     if (unread.has(a.id)) return "New update from a check";
+    if (props.drafts[a.id]?.trim()) return "Unsent draft";
     // A line saved by an older version may still carry Markdown marks.
     return a.lastLine ? plainLine(a.lastLine) : "No messages yet";
   };
   return (
-    <aside className="sidebar" aria-label="Sidebar">
+    <aside
+      className="sidebar"
+      aria-label="Sidebar"
+      data-compact={compact || undefined}
+    >
       <div className="sidebar-head">
-        <Nova size={48} />
-        <div className="brand-text">
-          <div className="brand-name">OpenStellarFirm</div>
-          <OkLine>Runs on this computer</OkLine>
-        </div>
-      </div>
-
-      <div className="sidebar-actions">
-        <button type="button" className="btn" onClick={props.onNew}>
-          <Icon name="plus" size={18} />
-          New assistant
+        <Nova size={28} />
+        <div className="brand-name">OpenStellarFirm</div>
+        <button
+          type="button"
+          className="nav-item rail-toggle"
+          aria-expanded={!compact}
+          aria-label={toggleLabel}
+          title={toggleLabel}
+          onClick={() => setCompact(!compact)}
+        >
+          <svg
+            width="17"
+            height="17"
+            viewBox="0 0 20 20"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth="1.5"
+            aria-hidden="true"
+          >
+            <rect x="2" y="3" width="16" height="14" rx="3" />
+            <path d="M8 3v14" />
+          </svg>
         </button>
+      </div>
+      <div className="sidebar-actions">
         {props.onFind ? (
           <button
             type="button"
             className="nav-item find-btn"
+            aria-label="Find anything"
+            title={compact ? "Find anything" : undefined}
             aria-keyshortcuts={props.findKeys?.aria}
             onClick={props.onFind}
           >
-            <SearchGlyph size={18} />
-            Find anything
+            <SearchGlyph size={16} />
+            <span className="rail-label">Find anything</span>
             {props.findKeys ? (
               <span className="kbd" aria-hidden="true">
                 {props.findKeys.text}
@@ -117,9 +142,24 @@ export function Sidebar(props: SidebarProps) {
             ) : null}
           </button>
         ) : null}
-        <button type="button" className="nav-item" onClick={props.onImport}>
-          <Icon name="upload" size={18} />
-          Import an assistant file
+        <button
+          type="button"
+          className="nav-item"
+          aria-label="New assistant"
+          title={compact ? "New assistant" : undefined}
+          onClick={props.onNew}
+        >
+          <Icon name="plus" size={17} />
+          <span className="rail-label">New assistant</span>
+        </button>
+        <button
+          type="button"
+          className="nav-item rail-import"
+          aria-label="Import an assistant file"
+          title="Import an assistant file"
+          onClick={props.onImport}
+        >
+          <Icon name="upload" size={16} />
         </button>
       </div>
 
@@ -144,10 +184,13 @@ export function Sidebar(props: SidebarProps) {
                   type="button"
                   className="row"
                   data-row={a.id}
+                  title={compact ? `${a.name} · ${line(a)}` : a.name}
+                  aria-label={compact ? `${a.name}, ${line(a)}` : undefined}
                   aria-current={a.id === selected ? "true" : undefined}
                   onClick={() => props.onSelect(a.id)}
                 >
                   <Pet
+                    size={28}
                     pet={a.pet}
                     color={a.color}
                     busy={busy.has(a.id) && !waiting.has(a.id)}
@@ -172,36 +215,49 @@ export function Sidebar(props: SidebarProps) {
 
         <div className="sidebar-end">
           {props.showCloudCard ? (
-            // Named by its own heading: Settings has a section called
-            // "StellarFirm cloud", and two landmarks must not share a name.
-            <section className="cloud-card" aria-label="Need it in the cloud?">
-              <div className="cloud-head">
-                <span className="row-name">Need it in the cloud?</span>
+            <section
+              className="rail-cloud"
+              aria-label="StellarFirm A2A marketplace"
+            >
+              <button
+                type="button"
+                className="nav-item"
+                aria-label="Deploy or list an agent on the StellarFirm A2A marketplace"
+                title="Deploy or list an agent on the StellarFirm A2A marketplace"
+                onClick={props.onCloud}
+              >
+                <Icon name="cloud" size={17} />
+                <span className="row-text">
+                  <span className="row-name">A2A marketplace</span>
+                  <span className="row-line">Deploy or list an agent</span>
+                </span>
+              </button>
+              {!compact ? (
                 <button
                   type="button"
-                  className="close-btn"
-                  aria-label="Hide this"
-                  title="Hide this"
+                  className="nav-item rail-dismiss"
+                  aria-label="Hide marketplace shortcut"
+                  title="Hide marketplace shortcut"
                   onClick={props.onHideCloudCard}
                 >
                   <Icon name="close" size={14} />
                 </button>
-              </div>
-              <p className="faint">
-                A team of assistants with cloud computers of their own, which
-                keep working when this computer is off.
-              </p>
-              <button
-                type="button"
-                className="btn btn-small cloud-btn"
-                onClick={props.onCloud}
-              >
-                See StellarFirm
-                <Icon name="external" size={14} />
-              </button>
+              ) : null}
             </section>
           ) : null}
-          {props.notice}
+          {compact && props.notice ? (
+            <button
+              type="button"
+              className="nav-item"
+              aria-label="Show available update"
+              title="Show available update"
+              onClick={() => setCompact(false)}
+            >
+              <Icon name="download" size={17} />
+            </button>
+          ) : (
+            props.notice
+          )}
         </div>
       </nav>
 
@@ -214,12 +270,14 @@ export function Sidebar(props: SidebarProps) {
         <button
           type="button"
           className="nav-item settings-btn"
+          aria-label="Settings"
+          title={compact ? "Settings" : undefined}
           aria-current={props.settingsOpen ? "page" : undefined}
           aria-keyshortcuts={props.settingsKeys?.aria}
           onClick={props.onSettings}
         >
-          <Icon name="gear" size={18} />
-          Settings
+          <Icon name="gear" size={17} />
+          <span className="rail-label">Settings</span>
           {props.settingsKeys ? (
             <span className="kbd" aria-hidden="true">
               {props.settingsKeys.text}

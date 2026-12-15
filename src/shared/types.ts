@@ -557,6 +557,7 @@ export interface OpenApi {
   getState(): Promise<AppState>;
   saveAssistant(input: AssistantInput): Promise<Assistant>;
   removeAssistant(id: string): Promise<void>;
+  exportConnections(ids: string[]): Promise<boolean>;
   exportAssistant(id: string): Promise<boolean>;
   importAssistant(): Promise<Assistant | null>;
   /**
@@ -667,7 +668,10 @@ export interface OpenApi {
    * assistant's name, look and brief there. The address is built in the main
    * process from fixed parts; the page never supplies one.
    */
-  openCloud(target: "home" | "copy", assistantId?: string): Promise<void>;
+  openCloud(
+    target: "home" | "copy" | keyof typeof import("./cloud").cloudPages,
+    assistantId?: string,
+  ): Promise<void>;
   /**
    * Opens one of the app's fixed links in the browser, by name. The address
    * is built in the main process; the page never supplies one.
@@ -852,6 +856,7 @@ export const IPC = {
   getState: "state:get",
   saveAssistant: "assistant:save",
   removeAssistant: "assistant:remove",
+  exportConnections: "connections:export",
   exportAssistant: "assistant:export",
   importAssistant: "assistant:import",
   exportBackup: "backup:export",

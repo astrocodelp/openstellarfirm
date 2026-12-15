@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, beforeEach, describe, expect, it } from "vitest";
 import { noKeychainNote } from "../shared/keychain";
-import { keychainUsable, type SecretBox, Secrets } from "./secrets";
+import { keychainUsable, keyRef, type SecretBox, Secrets } from "./secrets";
 import { Store } from "./store";
 
 let dir: string;
@@ -384,6 +384,37 @@ describe("secrets", () => {
       plain: sealed.toString().split("").reverse().join(""),
       stale,
     }),
+  });
+
+  it("commits model keys with their destination and rejects stale changes", async () => {
+    const secrets = new Secrets(join(dir, "keys.json"), box(true));
+    const first = store.saveSource({
+      preset: "custom",
+      model: "m",
+      baseUrl: "https://first.example.com/v1",
+    });
+    await secrets.set(first.id, "original");
+    const current = () => store.source(first.id);
+    const update = (ref: string) =>
+      store.saveSource(
+        { ...first, baseUrl: "https://second.example.com/v1" },
+        ref,
+      );
+    await expect(
+      secrets.commit(first, current, "new", () => {
+        throw new Error("write failed");
+      }),
+    ).rejects.toThrow("write failed");
+    expect(current().baseUrl).toBe(first.baseUrl);
+    expect(await secrets.get(keyRef(current()))).toBe("original");
+    const second = await secrets.commit(first, current, "new", update);
+    await expect(
+      secrets.commit(first, current, "stale", update),
+    ).rejects.toThrow(/changed/);
+    const recovered = new Store(dir).source(first.id);
+    expect(recovered.baseUrl).toBe(second.baseUrl);
+    expect(await secrets.get(keyRef(recovered))).toBe("new");
+    expect(secrets.has(first.id)).toBe(false);
   });
 
   it("keeps a key sealed on disk and gives it back", async () => {

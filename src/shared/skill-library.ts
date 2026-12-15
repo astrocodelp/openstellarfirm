@@ -537,6 +537,27 @@ export const LIBRARY_SKILLS: Skill[] = [
   // Research and learning
   skill(
     "learning",
+    "training-budget",
+    "Plan a training budget",
+    "Compare a laptop, Google Colab, Kaggle, Hugging Face Jobs and RunPod.",
+    "Estimate GPU time from a measured pilot. Subtract setup, storage and a safety margin from the cap, then divide the remainder by the verified hourly cost for a runtime ceiling. If the rate or shutdown controls are unknown, stay with a local dry run. Never start a job or spend money.",
+  ),
+  skill(
+    "learning",
+    "training-dataset",
+    "Prepare a training dataset",
+    "Build clean JSONL examples and prevent leakage between splits.",
+    "Start with a synthetic input and ideal reply in the chosen trainer's format. Draft local checks for malformed rows, missing replies, overly long examples, secrets and duplicates across splits. Keep related records together. Report rejected rows by count and reason. Never upload the dataset.",
+  ),
+  skill(
+    "learning",
+    "training-evaluation",
+    "Evaluate a fine-tune",
+    "Compare a base model and a LoRA adapter on unseen tasks.",
+    "Define a pass rule and minimum improvement before training. Keep decoding settings fixed. Use validation to choose a checkpoint, then test once on unseen examples. Compare task success, regressions, latency and cost in a table. Keep the original model if the gain is unclear.",
+  ),
+  skill(
+    "learning",
     "research-brief",
     "Research brief",
     "What is known, what is assumed and the cheapest next test.",

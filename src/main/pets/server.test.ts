@@ -408,8 +408,12 @@ describe("the routes P3 fills in", () => {
     const { get } = await started();
     const { token } = await pairedPet(get);
     const big = await get("POST", "/api/pets/turn", {
-      headers: { ...bearer(token), "Content-Type": "audio/wav" },
-      body: Buffer.alloc(PET_LIMITS.uploadMaxBytes + 1),
+      // Send just the headers. Writing the body races the early 413 response.
+      headers: {
+        ...bearer(token),
+        "Content-Type": "audio/wav",
+        "Content-Length": String(PET_LIMITS.uploadMaxBytes + 1),
+      },
     });
     expect(big.status).toBe(413);
   });

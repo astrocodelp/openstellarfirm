@@ -51,6 +51,7 @@ import {
   sectionTitle,
   settingsRoute,
 } from "./settings-sections";
+import { Transfer } from "./Transfer";
 import { UpdateNotice } from "./UpdateNotice";
 import { ErrorLine, message as errorText, Nova } from "./ui";
 import { Welcome } from "./Welcome";
@@ -67,6 +68,8 @@ function without<T>(record: Record<string, T>, key: string): Record<string, T> {
 
 export function App() {
   const [state, setState] = useState<AppState | null>(null);
+  const [transfer, setTransfer] = useState(false);
+  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [selected, setSelected] = useState<string | null>(null);
   const [view, setView] = useState<View>({ name: "chat" });
   const [chats, setChats] = useState<Record<string, ChatMessage[]>>({});
@@ -165,6 +168,11 @@ export function App() {
       document.documentElement.dataset.textSize = next.settings.textSize;
       applyAccessibility(next.settings.accessibility);
       names.current = new Map(next.assistants.map((a) => [a.id, a.name]));
+      setDrafts((current) =>
+        Object.fromEntries(
+          Object.entries(current).filter(([id]) => names.current.has(id)),
+        ),
+      );
       setState(next);
       setSelected((current) =>
         current && next.assistants.some((a) => a.id === current)
@@ -443,7 +451,15 @@ export function App() {
         sendWith={state.settings.sendWith}
         onClose={() => setShowShortcuts(false)}
       />
+      {transfer ? (
+        <Transfer
+          assistant={editing ?? assistant}
+          connections={state.connections}
+          onClose={() => setTransfer(false)}
+        />
+      ) : null}
       <Sidebar
+        drafts={drafts}
         assistants={state.assistants}
         selected={view.name === "chat" ? selected : null}
         busy={new Set(Object.keys(streams))}
@@ -480,7 +496,7 @@ export function App() {
         onImport={() => void importFile()}
         onSettings={() => openSettings()}
         settingsKeys={settingsKeys(mac)}
-        onCloud={() => void act(() => api.openCloud("home"))}
+        onCloud={() => setTransfer(true)}
         onFind={() => setFinding(true)}
         findKeys={findKeys(mac)}
         onHideCloudCard={() =>
@@ -510,13 +526,17 @@ export function App() {
             }}
             onChanged={refresh}
             onBack={() => setView({ name: "chat" })}
-            onChatsDeleted={() => setChats({})}
+            onChatsDeleted={() => {
+              setChats({});
+              setDrafts({});
+            }}
             onShortcuts={() => setShowShortcuts(true)}
             onCloud={() => void act(() => api.openCloud("home"))}
           />
         ) : view.name === "assistant" ? (
           <AssistantForm
             key={view.id ?? "new"}
+            onTransfer={() => setTransfer(true)}
             assistant={editing}
             sources={state.sources}
             connections={state.connections}
@@ -543,6 +563,20 @@ export function App() {
                 // One chat's open question or dismissed offer never shows up
                 // in the next: each assistant gets a fresh chat view.
                 key={assistant.id}
+                draft={drafts[assistant.id] ?? ""}
+                onDraft={(value) =>
+                  setDrafts((current) => ({
+                    ...current,
+                    [assistant.id]: value,
+                  }))
+                }
+                restoreDraft={(value) =>
+                  setDrafts((current) => ({
+                    ...current,
+                    [assistant.id]: current[assistant.id] || value,
+                  }))
+                }
+                onTransfer={() => setTransfer(true)}
                 headExtra={
                   computerShown ? (
                     <ComputerHeadButton
@@ -559,7 +593,7 @@ export function App() {
                     />
                   ) : null
                 }
-                emptyExtra={
+                computerNote={
                   assistant.computer ? (
                     <ComputerNote
                       readiness={computers.readiness}

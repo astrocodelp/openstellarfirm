@@ -53,7 +53,7 @@ const conn: StoredConnection = {
   checkedAt: "2026-01-01T00:00:00.000Z",
 };
 
-function world() {
+function world(fail = false) {
   const effects = {
     web: [] as string[],
     mcp: [] as string[],
@@ -83,6 +83,7 @@ function world() {
     [conn],
     async (_c, name) => {
       effects.mcp.push(name);
+      if (fail) throw new Error("Offline");
       return "ok";
     },
     () => {},
@@ -173,6 +174,18 @@ const assistant = (sites: string[] = []) => ({
 });
 
 describe("a check", () => {
+  it("treats a failed MCP call as outside content before a later request", async () => {
+    const w = world(true);
+    const model = everyTool(() => [], ["c1_allowed_read", "read_web_page"]);
+    await runAgent(assistant(["example.org"]), [], {
+      ...deps(w, model),
+      readOnly: true,
+    });
+    expect(w.effects.mcp).toEqual(["allowed_read"]);
+    expect(w.effects.web).toEqual([]);
+    expect(model.results.at(-1)).toContain(CHECK_LEFT_FOR_PERSON);
+  });
+
   it("is not offered the tools that write, look at the screen or ask another assistant", async () => {
     const w = world();
     const model = everyTool(() => []);

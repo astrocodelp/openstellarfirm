@@ -15,6 +15,7 @@ import type {
 import { api } from "./bridge";
 import { ConnectionGallery } from "./ConnectionGallery";
 import { pageTitle } from "./settings-sections";
+import { Transfer } from "./Transfer";
 import {
   ErrorLine,
   message as errorText,
@@ -642,6 +643,7 @@ function freeName(base: string, taken: string[]): string {
 }
 
 export function ConnectionsScreen({ state, onChanged, onMail }: ScreenProps) {
+  const [transfer, setTransfer] = useState(false);
   const [open, setOpen] = useState<Open | null>(null);
   const [removing, setRemoving] = useState<string | null>(null);
   const [checked, setChecked] = useState<Record<string, string>>({});
@@ -724,6 +726,21 @@ export function ConnectionsScreen({ state, onChanged, onMail }: ScreenProps) {
           Every call asks you first, and what an assistant sends to a connection
           leaves this computer.
         </ScreenHead>
+        {state.connections.length ? (
+          <button
+            className="btn"
+            type="button"
+            onClick={() => setTransfer(true)}
+          >
+            Transfer MCP servers to StellarFirm
+          </button>
+        ) : null}
+        {transfer ? (
+          <Transfer
+            connections={state.connections}
+            onClose={() => setTransfer(false)}
+          />
+        ) : null}
         <details className="how">
           <summary>How connections work</summary>
           <p className="faint">

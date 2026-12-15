@@ -40,6 +40,7 @@ interface AssistantFormProps {
   assistants: Assistant[];
   /** The person's own skills, such as ones drafted from a recording. */
   ownSkills?: OwnSkill[];
+  onTransfer(): void;
   onSaved(assistant: Assistant): void;
   /** Folders or sites changed; the form stays open. */
   onChanged(): void;
@@ -76,7 +77,6 @@ export function AssistantForm(props: AssistantFormProps) {
   const [error, setError] = useState("");
   const [note, setNote] = useState("");
   const [removing, setRemoving] = useState(false);
-  const [copying, setCopying] = useState(false);
   const [busy, setBusy] = useState(false);
   const [persona, setPersona] = useState<Persona>();
   const ids = useId();
@@ -183,7 +183,7 @@ export function AssistantForm(props: AssistantFormProps) {
       <form className="screen assistant-form" onSubmit={save}>
         <div className="screen-body">
           <ScreenHead
-            title={assistant ? "Make it yours" : "New assistant"}
+            title={assistant ? "Edit assistant" : "New assistant"}
             onBack={props.onCancel}
           >
             Saved on this computer.
@@ -195,7 +195,7 @@ export function AssistantForm(props: AssistantFormProps) {
 
           <section className="stack" aria-labelledby={`${ids}-who`}>
             <h2 className="section-title" id={`${ids}-who`}>
-              Who it is
+              Profile
             </h2>
             <div className="wrap" style={{ alignItems: "flex-start" }}>
               <label className="field grow">
@@ -263,10 +263,10 @@ export function AssistantForm(props: AssistantFormProps) {
 
             <label className="field">
               <span className="field-label" id={`${ids}-brief`}>
-                What it does
+                Instructions
               </span>
               <span className="faint" id={`${ids}-brief-hint`}>
-                Brief it like a new colleague.
+                Describe its role and how it should respond.
               </span>
               <textarea
                 aria-labelledby={`${ids}-brief`}
@@ -708,7 +708,7 @@ export function AssistantForm(props: AssistantFormProps) {
 
       <aside className="preview" aria-label="Preview">
         <span className="faint">Preview</span>
-        <Pet pet={pet} color={color} size={148} />
+        <Pet pet={pet} color={color} size={96} />
         <div className="preview-name">{name.trim() || "Your assistant"}</div>
         <span className="faint">
           {PETS.find((p) => p.id === pet)?.name} ·{" "}
@@ -730,55 +730,10 @@ export function AssistantForm(props: AssistantFormProps) {
               <Icon name="download" />
               Export as a file
             </button>
-            {copying ? (
-              <InlineConfirm
-                className="card stack pad"
-                label="Copy to StellarFirm cloud"
-                onClose={() => setCopying(false)}
-              >
-                <p>
-                  Opens stellarfirm.ai, a separate service, with its saved name,
-                  look and brief. You decide there whether to hire it.
-                </p>
-                <p className="faint">
-                  Its chats, keys, folders and sites stay here.
-                </p>
-                <div className="wrap" style={{ justifyContent: "center" }}>
-                  <button
-                    type="button"
-                    className="btn"
-                    onClick={() => {
-                      setCopying(false);
-                      void run(
-                        () => api.openCloud("copy", assistant.id),
-                        "Opened in your browser",
-                      );
-                    }}
-                  >
-                    Open StellarFirm
-                    <Icon name="external" size={14} />
-                  </button>
-                  <button
-                    data-autofocus
-                    type="button"
-                    className="btn"
-                    onClick={() => setCopying(false)}
-                  >
-                    Cancel
-                  </button>
-                </div>
-              </InlineConfirm>
-            ) : (
-              <button
-                type="button"
-                className="btn"
-                onClick={() => setCopying(true)}
-              >
-                <Icon name="cloud" />
-                Copy to StellarFirm cloud
-              </button>
-            )}
-            <p className="faint">The file never holds your keys.</p>
+            <button type="button" className="btn" onClick={props.onTransfer}>
+              <Icon name="cloud" /> Deploy on StellarFirm
+            </button>
+            <p className="faint">Uses the last saved version.</p>
           </div>
         ) : null}
       </aside>

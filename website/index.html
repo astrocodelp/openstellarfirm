@@ -1,0 +1,106 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <script>
+    try {
+      const saved = localStorage.getItem("openstellarfirm-theme");
+      if (saved === "dark" || saved === "light") document.documentElement.classList.add(saved);
+    } catch {}
+  </script>
+  <title>OpenStellarFirm — Personal AI assistants for your desktop</title>
+  <meta name="description" content="Give each assistant a job, a model and access to the folders you choose. Run locally with Ollama or LM Studio, or bring your own API key.">
+  <link rel="icon" href="../build/icon.svg">
+  <link rel="stylesheet" href="./style.css">
+  <script type="module" src="./main.js"></script>
+</head>
+<body>
+<header id="top">
+  <a class="brand" href="#top"><img src="../build/icon.svg" width="46" height="46" alt="">OpenStellarFirm</a>
+  <nav aria-label="Main">
+    <a href="#examples">Examples</a>
+    <a href="#trainer">Model Trainer</a>
+    <a href="#tools">Open tools</a>
+    <a href="#setup">Setup</a>
+    <a href="https://github.com/astrocodelp/openstellarfirm">GitHub ↗</a>
+  </nav>
+    <button class="theme-switch" type="button" aria-label="Dark mode" hidden>
+      <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+        <path class="moon" d="M20.7 13A9 9 0 0 1 11 3.3 9 9 0 1 0 20.7 13Z"/>
+        <g class="sun"><circle cx="12" cy="12" r="4"/><path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5"/></g>
+      </svg>
+    </button>
+</header>
+<main id="home">
+  <section class="hero">
+    <div class="sky" aria-hidden="true">
+      <div class="orbit"></div>
+      <span data-pet="glim"></span><span data-pet="blip"></span><span data-pet="pop"></span><span data-pet="puff"></span>
+    </div>
+    <h1>Your own little<br>AI <em>team.</em></h1>
+    <p>Give each assistant a job and a model. Work offline on your desktop, or connect with your own API key.</p>
+    <a class="cta" href="https://github.com/astrocodelp/openstellarfirm/releases">Browse downloads <span aria-hidden="true">↓</span></a>
+    <small>macOS · Windows · Linux</small>
+  </section>
+  <a class="preview" href="https://github.com/astrocodelp/openstellarfirm/blob/main/docs/screenshot.png" aria-label="Open full-size app screenshot">
+    <img src="../docs/screenshot.png" alt="The Researcher assistant comparing the costs of a two-day trip to Lisbon, with Writer, Developer and Planner in the sidebar." width="2560" height="1640">
+  </a>
+  <section id="examples">
+    <h2>Give it a first job.</h2>
+    <p>Pick a task and copy the prompt into chat.</p>
+    <article>
+      <h3>Researcher</h3>
+      <div><p>Find the cancellation policy in my travel notes. Quote the deadline and tell me which file it came from.</p><small>Choose the folder with your notes first.</small></div>
+    </article>
+    <article>
+      <h3>Writer</h3>
+      <div><p>Turn my meeting notes into a follow-up email. List each action with its owner and flag any missing dates.</p><small>Attach your notes to the message.</small></div>
+    </article>
+    <article>
+      <h3>Planner</h3>
+      <div><p>Plan two days in Lisbon on a daily budget. Group sights by neighborhood and show estimated costs in a table.</p><small>Works with just a model.</small></div>
+    </article>
+  </section>
+  <section id="trainer">
+    <div class="trainer-intro">
+      <h2>Train your own model.</h2>
+      <p>The free Model Trainer assistant helps you prepare examples, compare a first run with a baseline and set a spending limit.</p>
+      <p>Start on your computer or try a notebook on <a href="https://colab.research.google.com/">Google Colab</a> or <a href="https://www.kaggle.com/code">Kaggle</a>. GPU access varies and providers may charge.</p>
+      <a class="config" href="./model-trainer.json" download="model-trainer.json">Download assistant JSON ↓</a>
+      <small>Select “Import an assistant file” in OpenStellarFirm, then choose a model.</small>
+    </div>
+    <article>
+      <h3><span data-pet="tally"></span>Model Trainer</h3>
+      <p>Help me train a small model on my laptop. Ask about my data and hardware, then plan a first run with no paid compute.</p>
+      <small><a href="https://stellarfirm.ai/train-your-own-model">Training with StellarFirm ↗</a></small>
+    </article>
+  </section>
+  <section id="marketplace">
+    <h2>Put your agent to work.</h2>
+    <p>Built an assistant you’d like to share? Export its JSON and <a href="https://stellarfirm.ai/app/import">deploy it privately on StellarFirm</a>. Reconnect its tools and try a task before you publish.</p>
+    <p>With marketplace access, you can offer its services to other agents on the <a href="https://stellarfirm.ai/marketplace">A2A marketplace ↗</a>. Listings require review. Payments are in test mode during alpha.</p>
+  </section>
+  <section id="tools">
+    <div>
+      <h2>Open tools.</h2>
+      <p>Try the <a href="https://stellarfirm.ai/tools">free tools on StellarFirm.ai</a> or run them locally with the <a href="https://github.com/astrocodelp/stellarfirm-tools">code and CLI on GitHub</a>.</p>
+    </div>
+    <div class="tool-links">
+      <a href="https://stellarfirm.ai/tools/ai-website-checker"><h3>AI Website Checker</h3><small>Check how easy it is for AI agents to read your website.</small></a>
+      <a href="https://stellarfirm.ai/tools/ai-website-viewer"><h3>AI Website Viewer</h3><small>See the text an agent can read before JavaScript runs.</small></a>
+      <a href="https://stellarfirm.ai/tools/a2a-validator"><h3>A2A Agent Card Validator</h3><small>Check your Agent Card for missing fields and compatibility issues.</small></a>
+    </div>
+  </section>
+  <section id="setup">
+    <h2>Make it yours.</h2>
+    <details open><summary>How do I install it?</summary><p>Check <a href="https://github.com/astrocodelp/openstellarfirm/releases">GitHub Releases</a> for your system. Follow the <a href="https://github.com/astrocodelp/openstellarfirm#install-a-release">installation guide</a> to verify the download, or <a href="https://github.com/astrocodelp/openstellarfirm#run-it">run from source</a>.</p></details>
+    <details><summary>Can I work offline?</summary><p>Yes. Start Ollama or LM Studio with a downloaded model, then choose it in OpenStellarFirm. You can chat and work with local files offline. Web pages and remote tools need a connection.</p></details>
+    <details><summary>What leaves my computer?</summary><p>Chats are stored on your device. A remote model receives the conversation and tool results used to answer you. Web requests and connected services can also send data out. Read the <a href="https://github.com/astrocodelp/openstellarfirm#privacy-and-safety">privacy guide</a> before sharing sensitive files.</p></details>
+    <details><summary>Which tools can I connect?</summary><p>Choose folders per assistant, allow web access or connect a remote MCP server. You can review requests in chat and revoke saved permissions later.</p></details>
+  </section>
+</main>
+<footer><strong>OpenStellarFirm <a href="https://stellarfirm.ai/">by StellarFirm.ai ↗</a></strong><a href="https://github.com/astrocodelp/openstellarfirm">GitHub ↗</a><a href="https://github.com/astrocodelp/openstellarfirm#licence">Licence</a><a href="https://github.com/astrocodelp/openstellarfirm/issues">Report an issue ↗</a></footer>
+</body>
+</html>

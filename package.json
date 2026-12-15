@@ -1,7 +1,7 @@
 {
   "name": "openstellarfirm",
   "productName": "OpenStellarFirm",
-  "version": "0.2.0",
+  "version": "0.3.0-rc.1",
   "private": true,
   "description": "OpenStellarFirm, a desktop app for personal AI assistants that run on your own computer, on your own model. Nothing is saved in a cloud.",
   "license": "SEE LICENSE IN LICENSE",
@@ -24,6 +24,8 @@
   "scripts": {
     "dev": "node scripts/dev.mjs",
     "dev:ui": "vite",
+    "dev:website": "vite --config website/vite.config.js",
+    "build:website": "vite build --config website/vite.config.js",
     "build": "node scripts/build.mjs",
     "start": "electron .",
     "typecheck": "tsc --noEmit",
@@ -50,8 +52,10 @@
       "tesseract.js"
     ],
     "overrides": {
-      "app-builder-lib>minimatch": "11.0.9",
-      "@electron/universal>minimatch": "11.0.9"
+      "app-builder-lib>minimatch": "11.0.10",
+      "@electron/universal>minimatch": "11.0.10",
+      "cross-spawn": "7.1.1",
+      "tar": "8.0.2"
     }
   },
   "devDependencies": {

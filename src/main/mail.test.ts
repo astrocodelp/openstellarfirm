@@ -551,6 +551,28 @@ function service(fake = new FakeImap({ folders: { INBOX: [] } })) {
 }
 
 describe("mail accounts", () => {
+  it("preserves the prior mailbox when sealing the replacement fails", async () => {
+    const saved = await service().service.save(fields);
+    secrets = new Secrets(join(dir, "keys.json"), {
+      ...box(),
+      seal: async () => {
+        throw new Error("seal failed");
+      },
+    });
+    await expect(
+      service(
+        new FakeImap({ folders: { INBOX: [] }, password: "other" }),
+      ).service.save({
+        ...fields,
+        id: saved.id,
+        host: "new.example.com",
+        password: "other",
+      }),
+    ).rejects.toThrow("seal failed");
+    expect(store.mailAccounts()[0]?.host).toBe(fields.host);
+    expect(await secrets.get(saved.id)).toBe(fields.password);
+  });
+
   it("checks without saving, then saves with the password in the keychain only", async () => {
     const { service: s, fake } = service();
     const found = await s.check(fields);

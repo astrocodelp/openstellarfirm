@@ -54,3 +54,10 @@ export function cloudCopyUrl(
   }
   return url;
 }
+
+export const cloudPages = {
+  import: `${CLOUD}/app/import`,
+  marketplace: `${CLOUD}/marketplace`,
+  servers: `${CLOUD}/app/integrations/custom`,
+  integrations: `${CLOUD}/app/integrations`,
+} as const;
