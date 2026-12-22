@@ -12,6 +12,7 @@ import { SearchInput } from "./SearchInput";
 import { AsideSection } from "./SettingsAside";
 import { ApprovalsSection, DataSection } from "./SettingsData";
 import { MainAssistantSection } from "./SettingsMain";
+import { OpenComputerSection } from "./SettingsOpenComputer";
 import { Choices, ErrorLine, Section, useSettingsSave } from "./SettingsParts";
 import { ReadingSection } from "./SettingsReading";
 import { AboutSection, UpdatesSection } from "./SettingsUpdates";
@@ -34,6 +35,7 @@ const pageGlyphs: Record<SettingsPageId, string> = {
     "m10 14 4-4M7 11l-2 2a4 4 0 0 0 6 6l2-2M11 7l2-2a4 4 0 0 1 6 6l-2 2",
   mail: "M5 5h14q2 0 2 2v10q0 2-2 2H5q-2 0-2-2V7q0-2 2-2ZM3 7l9 6 9-6",
   aside: "M3 4h18v16H3zM3 9h18M6 6.5h.1m3 0h.1M7 12l2 2-2 2m5 0h4",
+  "open-computer": "M3 4h18v12H3zM8 20h8M12 16v4M10 8l5 3-5 3z",
   deskpets: "M12 2q2 8 9 10-7 2-9 10Q10 14 3 12q7-2 9-10ZM10.5 12h.1m3 0h.1",
   accessibility:
     "M14 4a2 2 0 1 1-4 0 2 2 0 1 1 4 0M3 8l9 1 9-1M12 9v5m-5 7 5-7 5 7",
@@ -250,6 +252,12 @@ function SettingsPage({
       return (
         <PageFrame page="aside">
           <AsideSection state={state} onChanged={onChanged} />
+        </PageFrame>
+      );
+    case "open-computer":
+      return (
+        <PageFrame page="open-computer">
+          <OpenComputerSection state={state} onChanged={onChanged} />
         </PageFrame>
       );
     case "deskpets":

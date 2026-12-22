@@ -28,6 +28,10 @@ import { cleanComputer, defaultComputer } from "../shared/computer";
 import { connectionPresetOf } from "../shared/connection-catalog";
 import { plainLine } from "../shared/markdown";
 import {
+  cleanOpenComputerSettings,
+  openComputerPatch,
+} from "../shared/open-computer";
+import {
   checkOwnSkillInput,
   MAX_OWN_SKILLS,
   newOwnSkillId,
@@ -190,6 +194,10 @@ function cleanSettings(raw: Partial<Settings> | undefined): Settings {
   delete settings.aside;
   const aside = cleanAsideSettings(base.aside);
   if (aside) settings.aside = aside;
+  // Open Computer: the same, with its sandbox name.
+  delete settings.openComputer;
+  const openComputer = cleanOpenComputerSettings(base.openComputer);
+  if (openComputer) settings.openComputer = openComputer;
   return settings;
 }
 
@@ -777,6 +785,10 @@ export class Store {
         : accessibilityPatch(patch.accessibility);
     const aside =
       patch.aside === undefined ? undefined : asidePatch(patch.aside);
+    const openComputer =
+      patch.openComputer === undefined
+        ? undefined
+        : openComputerPatch(patch.openComputer);
     if (
       patch.checkUpdates !== undefined &&
       typeof patch.checkUpdates !== "boolean"
@@ -855,6 +867,11 @@ export class Store {
     if (aside) {
       if (!aside.on && !aside.cliPath) delete state.settings.aside;
       else state.settings.aside = aside;
+    }
+    if (openComputer) {
+      const { on, sandbox, cliPath } = openComputer;
+      if (!on && !sandbox && !cliPath) delete state.settings.openComputer;
+      else state.settings.openComputer = openComputer;
     }
     if (patch.updateNotify === true) delete state.settings.updateNotify;
     else if (patch.updateNotify === false) state.settings.updateNotify = false;

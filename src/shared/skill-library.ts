@@ -847,4 +847,11 @@ export const LIBRARY_SKILLS: Skill[] = [
     "Documents, bookings, a day-by-day plan and hand-offs.",
     "For a trip, list documents, bookings still to make, a day-by-day plan, time zone changes and what to hand off while away. The person books and pays.",
   ),
+  skill(
+    "everyday",
+    "computer-task",
+    "Computer tasks",
+    "Hand a computer one clear task and check what came back.",
+    "For work on a computer, write one self-contained task: the goal, what done looks like and what must not be touched. Check the result against the screen or the file, label each claim seen or not checked, and with no computer in this chat, give the steps instead.",
+  ),
 ];

@@ -14,6 +14,7 @@
     "help-article",
     "saved-reply",
     "triage-queue",
-    "incident-update"
+    "incident-update",
+    "computer-task"
   ]
 }

@@ -23,6 +23,7 @@ import type {
 import type { OcrDownloadProgress } from "./download-progress";
 import type { LinkName } from "./links";
 import type { AssistantMemory, MemoryNote } from "./memory";
+import type { OpenComputerSettings, OpenComputerStatus } from "./open-computer";
 import type { OwnSkill, OwnSkillDraft, OwnSkillInput } from "./own-skills";
 import type { SendKey, TextSize } from "./preferences";
 import type { RecordPlan, RecordSource, RecordStatus } from "./recording";
@@ -37,6 +38,8 @@ export type {
   CheckEvery,
   LinkName,
   MemoryNote,
+  OpenComputerSettings,
+  OpenComputerStatus,
   SendKey,
   TextSize,
   UpdateCheck,
@@ -441,6 +444,11 @@ export interface Settings {
    * Missing means off.
    */
   aside?: AsideSettings;
+  /**
+   * NVIDIA's Open Computer Agent, lent to assistants through `noca`. Missing
+   * means off.
+   */
+  openComputer?: OpenComputerSettings;
 }
 
 export interface AppState {
@@ -698,6 +706,11 @@ export interface OpenApi {
    * afresh instead of using what was found before. Never installs anything.
    */
   asideStatus(again: boolean): Promise<AsideStatus>;
+  /**
+   * Whether NOCA is installed and the sandbox answers. `again` looks afresh
+   * instead of using what was found before. Never installs anything.
+   */
+  openComputerStatus(again: boolean): Promise<OpenComputerStatus>;
   /** Closes the notice for the version that is shown now. */
   dismissUpdate(): Promise<Settings>;
   /**
@@ -908,6 +921,7 @@ export const IPC = {
   checkNow: "checks:now",
   checkForUpdate: "update:check",
   asideStatus: "aside:status",
+  openComputerStatus: "open-computer:status",
   dismissUpdate: "update:dismiss",
   updateNews: "update:news",
   searchChats: "chat:search",

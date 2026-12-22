@@ -62,7 +62,9 @@ purpose.
   reading (never sending) the mail the person allows, asking another assistant
   the person allows, and one look at the screen when the person turns it on.
   Each of those is the person's choice in the form; a persona never brings one.
-  An assistant cannot run programs.
+  An assistant can run programs only when the chat gives it a computer, so
+  phrase it conditionally: "If you have no computer in this chat, you cannot
+  run programs: say what should be computed."
 - For law, tax, health, money and similar fields, add a safety line: it gives
   general information, it is not a professional, it cannot give advice for the
   person's own case, it asks which country applies, and it tells the person to

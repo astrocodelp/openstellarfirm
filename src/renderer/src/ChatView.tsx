@@ -8,6 +8,7 @@ import {
 } from "react";
 import { localCapabilities } from "../../shared/local-tools";
 import { plainText } from "../../shared/markdown";
+import { openComputerIdea } from "../../shared/open-computer";
 import { type SendKey, sendHint, sendsMessage } from "../../shared/preferences";
 import type {
   ApprovalCard,
@@ -78,6 +79,8 @@ const OUTCOME: Record<Decision, string> = {
 
 interface ChatViewProps {
   draft: string;
+  /** True while Open Computer is turned on in Settings. */
+  openComputer?: boolean;
   onDraft(text: string): void;
   restoreDraft(text: string): void;
   onTransfer(): void;
@@ -389,7 +392,7 @@ export function ChatView(props: ChatViewProps) {
   ]
     .filter(Boolean)
     .join(" · ");
-  const starters: readonly [
+  const basicStarters: readonly [
     "folder" | "plan" | "globe" | "write" | "link",
     string,
     string,
@@ -440,6 +443,12 @@ export function ChatView(props: ChatViewProps) {
           "Ask for my draft and audience, then suggest a clearer version in my voice.",
         ],
       ] as const);
+  const starters = props.openComputer
+    ? ([
+        ...basicStarters,
+        ["link", "Use Open Computer", openComputerIdea(assistant.name)],
+      ] as const)
+    : basicStarters;
   const [memory, setMemory] = useMemory(assistant.id, messages.length);
   const tools = useChatTools(
     assistant.id,

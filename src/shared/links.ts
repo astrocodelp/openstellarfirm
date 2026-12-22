@@ -1,5 +1,6 @@
 import { ASIDE_DOCS_URL } from "./aside";
 import { catalogEntry } from "./connection-catalog";
+import { OPEN_COMPUTER_DOCS_URL } from "./open-computer";
 import { cleanVersion } from "./update";
 
 /**
@@ -24,6 +25,7 @@ export const LINK_NAMES = [
   "ollama",
   "lmstudio",
   "aside",
+  "open-computer",
 ] as const;
 export type LinkName = (typeof LINK_NAMES)[number];
 
@@ -114,6 +116,9 @@ export function linkUrl(
     // Where to get the Aside command line program. The app never installs it.
     case "aside":
       return ASIDE_DOCS_URL;
+    // NVIDIA's quickstart for NOCA. The app never installs it.
+    case "open-computer":
+      return OPEN_COMPUTER_DOCS_URL;
     case "release":
       if (!newest) throw new Error("There is no newer version to show.");
       return releaseUrl(newest);
