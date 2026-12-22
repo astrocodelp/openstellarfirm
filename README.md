@@ -113,7 +113,7 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 - **Assistants you make your own.** Name, group, one of six pets in five
   colours, a brief in your own words, and skills (lines of guidance).
-- **Ready-made assistants.** 22 personas, from Model Trainer, Coder and
+- **Ready-made assistants.** 23 personas, from Model Trainer, Coder and
   Designer to Sales, Support, Accountant, Legal, Scientist, Journalist and DJ,
   each a starting point you can change. "New assistant" opens a gallery: browse
   by category, search by name, role or skill, read the brief and the skills,
@@ -273,6 +273,12 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   run on their own; Aside's agent (`exec`) and browser code (`repl`) ask every
   time, with everything they would send on the card. The app never installs
   Aside. See [docs/ASIDE.md](docs/ASIDE.md).
+- **Open Computer (off until you turn it on).** Settings, Open Computer: let
+  assistants hand one whole task to NVIDIA's Open Computer Agent (`noca`),
+  which works the desktop, browser and terminal of a machine you link to it.
+  Starting a task, approving a step and sending it a message ask every time.
+  The app never installs NOCA. Link a virtual machine, not your own desktop.
+  See [docs/OPEN-COMPUTER.md](docs/OPEN-COMPUTER.md).
 - **Light and dark**, following your computer or your choice.
 - **Accessibility first.** More contrast, less motion, underlined links, a
   stronger focus ring, more space for reading, larger click targets, and read
@@ -286,12 +292,15 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
 
 ## What is not built yet
 
-- **No control of your own desktop.** An assistant can click and type only on
-  its own computer in Docker, never on your screen or in your apps. Driving
+- **No control of your own desktop.** The app's own clicking and typing happens
+  only on an assistant's computer in Docker, never on your screen or in your
+  apps. (Open Computer works whatever machine you link to it in NOCA, so link
+  a virtual machine.) Driving
   your real desktop was considered and not built: it cannot be isolated, and
   one wrong click there reaches your mail, files and signed-in accounts.
-- **No servers started as a command.** A connection is a web address. The
-  only program the app starts is `docker`, for the assistants' computers.
+- **No servers started as a command.** A connection is a web address. The app
+  starts only `docker`, for the assistants' computers, and, when you turn them
+  on, `aside` and `noca`.
 - **No sign-in with a company (Poppy).** Version 1.0 of the Personal Agent
   Protocol needs an identity that lives on a server, which an app that runs
   only on your computer does not have.
@@ -308,6 +317,8 @@ Check it: `sha256sum -c SHA256SUMS.txt --ignore-missing`.
   saved with, never to the page, and never shown again. With no keychain, a
   key is refused rather than saved in the clear; on Linux that means a running
   Secret Service keyring such as GNOME Keyring or KWallet.
+- With Open Computer on, a task you approve goes to NOCA, which sends it and
+  pictures of the linked machine's screen to the model set in NOCA.
 - What an assistant reads is sent to the model you chose. With a model on this
   computer, it stays here. The same goes for the pictures you keep from a
   recording, and the screen says how many go to which model first.

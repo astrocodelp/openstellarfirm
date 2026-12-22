@@ -619,6 +619,18 @@ function preview(): OpenApi {
             state: "off",
             message: "Aside is off. Turn it on to let assistants use it.",
           },
+    openComputerStatus: async () =>
+      state.settings.openComputer?.on
+        ? {
+            state: "missing",
+            message:
+              "The browser preview cannot look for NOCA. Run the app to check.",
+          }
+        : {
+            state: "off",
+            message:
+              "Open Computer is off. Turn it on to let assistants use it.",
+          },
     dismissUpdate: async () => state.settings,
     searchChats: async (query) =>
       searchChats(

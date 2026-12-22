@@ -563,6 +563,7 @@ export function App() {
                 // One chat's open question or dismissed offer never shows up
                 // in the next: each assistant gets a fresh chat view.
                 key={assistant.id}
+                openComputer={state.settings.openComputer?.on === true}
                 draft={drafts[assistant.id] ?? ""}
                 onDraft={(value) =>
                   setDrafts((current) => ({

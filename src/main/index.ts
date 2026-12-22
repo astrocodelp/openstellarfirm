@@ -30,6 +30,7 @@ import type { DeskPetConfig } from "../shared/desk-pets";
 import { isLocalEndpoint } from "../shared/endpoint";
 import { linkUrl } from "../shared/links";
 import { codeBlocksOf, linksOf, plainText, safeHref } from "../shared/markdown";
+import { OPEN_COMPUTER_LABEL } from "../shared/open-computer";
 import { isPetVoiceId, type PetVoiceId } from "../shared/pets/kinds";
 import { petRoleId } from "../shared/pets/lines";
 import { systemPrompt } from "../shared/prompt";
@@ -121,6 +122,7 @@ import {
   type WireMessage,
 } from "./models";
 import { OcrLanguages } from "./ocr-languages";
+import { OpenComputerService } from "./open-computer";
 import type { PetOutcome, PetRun, PetTurnHost } from "./pets/backend";
 import { PetService } from "./pets/service";
 import { modelPicture, previewOf } from "./picture";
@@ -225,6 +227,7 @@ let store: Store;
 let secrets: Secrets;
 let connections: ConnectionService;
 let aside: AsideService;
+let openComputer: OpenComputerService;
 let mail: MailService;
 let memory: MemoryStore;
 /** The newest message forgotten in each chat, so Undo can put it back. */
@@ -641,10 +644,17 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
   if (!source)
     throw new ModelError("No model is set up yet. Add one in Models.");
   const apiKey = await secrets.get(keyRef(source));
-  // Aside is lent to an answer or a question from another assistant, never
-  // to a check: its reads would start a program while no one is there.
+  // Aside and Open Computer are lent to an answer or a question from another
+  // assistant, never to a check: they would start a program, or a task,
+  // while no one is there.
   const asideRun = kind === "check" ? undefined : await aside.forAnswer(signal);
-  const mcp = joinGates(connections.gateFor(assistant, signal), asideRun?.gate);
+  const openRun =
+    kind === "check" ? undefined : await openComputer.forAnswer(signal);
+  const mcp = joinGates(
+    connections.gateFor(assistant, signal),
+    asideRun?.gate,
+    openRun?.gate,
+  );
   const mailGate = mail.gateFor(assistant, signal);
   // A check never looks at the screen, whatever the assistant is set to.
   const screen = assistant.screen === true && kind !== "check";
@@ -679,6 +689,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
             .filter((c) => c.tools.length > 0)
             .map((c) => c.name),
           ...(asideRun?.gate ? [ASIDE_LABEL] : []),
+          ...(openRun?.gate ? [OPEN_COMPUTER_LABEL] : []),
         ]
       : [],
     mailNames: mailGate
@@ -692,6 +703,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
     ...(notes?.on ? { notes: notes.notes.map((n) => n.text) } : {}),
     ...(remember ? { canRemember: true } : {}),
     ...(spec.attachments ? { attachments: true } : {}),
+    ...(openRun?.gate ? { openComputer: true } : {}),
     ownSkills: store.ownSkills(),
   });
   // While the answer runs, its computer is in use: never stopped to make
@@ -725,7 +737,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
           ? { readOnly: true, maxTurns: MAX_CHECK_TURNS }
           : kind === "asked"
             ? { maxTurns: MAX_ASKED_TURNS }
-            : computerTools
+            : computerTools || openRun?.gate
               ? { maxTurns: MAX_COMPUTER_TURNS }
               : {}),
         ask: spec.ask,
@@ -751,6 +763,7 @@ async function runAssistant(spec: RunSpec): Promise<AgentResult> {
   } finally {
     release?.();
     asideRun?.close();
+    openRun?.close();
   }
 }
 
@@ -1610,6 +1623,7 @@ function register(window: BrowserWindow): void {
     applyTheme(next.theme);
     // Turned on, off or pointed elsewhere: look for Aside afresh next time.
     if (patch.aside !== undefined) aside.forget();
+    if (patch.openComputer !== undefined) openComputer.forget();
     // Just turned on: the first look need not wait for the next hour. The
     // daily limit still applies, so a check made a moment ago is not repeated.
     if (next.checkUpdates && !wasChecking)
@@ -1629,6 +1643,9 @@ function register(window: BrowserWindow): void {
   );
   handle(IPC.dismissUpdate, () => store.dismissUpdate());
   handle(IPC.asideStatus, (_e, again: unknown) => aside.status(again === true));
+  handle(IPC.openComputerStatus, (_e, again: unknown) =>
+    openComputer.status(again === true),
+  );
   handle(IPC.checkNow, () => checker.start());
   handle(IPC.searchChats, (_e, query: unknown) =>
     searchStore(store, searchQuery(query)),
@@ -1820,6 +1837,9 @@ app.whenReady().then(() => {
   aside = new AsideService({
     settings: () => store.settings().aside,
     appVersion: app.getVersion(),
+  });
+  openComputer = new OpenComputerService({
+    settings: () => store.settings().openComputer,
   });
   mail = new MailService({ store, secrets });
   const readerDir = join(__dirname, "../reader");

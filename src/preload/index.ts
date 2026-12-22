@@ -83,6 +83,7 @@ const api: OpenApi = {
   checkNow: () => call(IPC.checkNow),
   checkForUpdate: () => call(IPC.checkForUpdate),
   asideStatus: (again) => call(IPC.asideStatus, again),
+  openComputerStatus: (again) => call(IPC.openComputerStatus, again),
   dismissUpdate: () => call(IPC.dismissUpdate),
   searchChats: (query) => call(IPC.searchChats, query),
   exportChat: (id) => call(IPC.exportChat, id),

@@ -5,6 +5,7 @@
  *
  * Pure: the settings page and the main process both read these.
  */
+import { checkProgramPath, PROGRAM_PATH_MAX } from "./program-path";
 
 /** Where to get the Aside command line program. Opened by name, never typed. */
 export const ASIDE_DOCS_URL = "https://docs.aside.com/help/developers";
@@ -13,7 +14,7 @@ export const ASIDE_DOCS_URL = "https://docs.aside.com/help/developers";
 export const ASIDE_AGENT_NAME = "openstellarfirm";
 
 /** The longest program path the app keeps. */
-export const ASIDE_PATH_MAX = 1024;
+export const ASIDE_PATH_MAX = PROGRAM_PATH_MAX;
 
 export interface AsideSettings {
   /** Off until the person turns it on. */
@@ -44,24 +45,9 @@ export interface AsideStatus {
 export const BAD_ASIDE_PATH =
   "Give the full path to the aside program, such as /Users/you/.local/bin/aside.";
 
-/**
- * A program path the app may start, or undefined for "look for it". Only a
- * full path whose last part is `aside` is taken, so a path typed or sent by
- * a page can never start some other program.
- */
+/** A full path ending in `/aside`, or undefined for "look for it". */
 export function checkAsidePath(value: unknown): string | undefined {
-  if (value === undefined || value === null) return undefined;
-  if (typeof value !== "string") throw new Error(BAD_ASIDE_PATH);
-  const path = value.trim();
-  if (path === "") return undefined;
-  if (path.length > ASIDE_PATH_MAX || /\p{Cc}/u.test(path))
-    throw new Error(BAD_ASIDE_PATH);
-  if (!path.startsWith("/")) throw new Error(BAD_ASIDE_PATH);
-  const last = path.split("/").pop();
-  if (last !== "aside") throw new Error(BAD_ASIDE_PATH);
-  if (path.split("/").some((part) => part === ".." || part === "."))
-    throw new Error(BAD_ASIDE_PATH);
-  return path;
+  return checkProgramPath(value, "aside", BAD_ASIDE_PATH);
 }
 
 /**

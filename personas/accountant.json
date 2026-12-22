@@ -15,6 +15,7 @@
     "read-invoice",
     "unusual-spend",
     "month-end",
-    "payment-reminder"
+    "payment-reminder",
+    "computer-task"
   ]
 }

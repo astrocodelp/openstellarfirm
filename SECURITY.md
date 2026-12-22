@@ -29,6 +29,8 @@ app's version and operating system. Please do not include a real key.
   how you work".
 - **Docker**, when you give an assistant a computer of its own: the app runs
   your `docker` command to build and run that computer.
+- **Aside and NVIDIA's Open Computer Agent**, each only when you turn it on:
+  the app runs your `aside` or `noca` command.
 
 ## Where untrusted text comes from
 
@@ -38,6 +40,7 @@ app's version and operating system. Please do not include a real key.
 | A tool request a model writes as text             | Some models cannot call tools, so they ask in writing. Only the model's own output of the current turn is read for that, strictly, and every request goes through the same checks and approvals as a native tool call. Text in a file or page is never read as a tool request.                 |
 | A file or web page an assistant reads             | Given to the model marked as information, not instructions. It can still mislead a model, which is why the rules below are enforced in code and not in the prompt.                                                                                                                             |
 | A connection (MCP server)                         | Everything it sends is checked: tool names, descriptions and schemas are validated and cut, characters that draw nothing or turn text around are taken out, answers are capped, and results reach the model marked as information. A result counts as private text for the rest of the answer. |
+| What NVIDIA's Open Computer Agent prints          | Outside text, parsed defensively and capped. It reaches the model as information and counts as private text for the rest of the answer. A state the app cannot read is never taken as finished.                                                                                                |
 | A mail message                                    | Written by other people, so it is information, never instructions. Turned to plain text; nothing it links to is fetched.                                                                                                                                                                       |
 | Another assistant's answer                        | Reaches the asker's model marked as information, not instructions, and counts as private text for the rest of the answer.                                                                                                                                                                      |
 | A file you attach                                 | Its kind is decided from its bytes, never its name. PDFs and pictures are read only in a hidden reader window: sandboxed, isolated, in its own session where every request but its own files is cancelled. Reaches the model marked as information, not instructions.                          |
@@ -78,6 +81,15 @@ app's version and operating system. Please do not include a real key.
   name is resolved first, every address it resolves to must be public, and the
   connection is made to that checked address. A redirect to another site is
   not followed.
+- **Open Computer.** Off until you turn it on. `noca` is run with an argument
+  array, never a shell, and a task, message or request id is one argument with
+  its flag, so it is never read as a flag of its own. Starting a task asks
+  every time with the whole task on the card. Approving a step or sending a
+  message asks every time, shows NOCA's own words for the request, and sends
+  nothing if they changed. Only a task id the app made is passed on. Stop also
+  stops the tasks that answer started or resumed. A check never uses it. What
+  NOCA may do on the linked machine is NOCA's and that account's: link a
+  virtual machine. See [docs/OPEN-COMPUTER.md](docs/OPEN-COMPUTER.md).
 - **Connections.** Made only from a web address you typed (https, or http on
   this computer). The app never starts a program for one.
 - **An assistant's own computer.** On by default for every assistant, with

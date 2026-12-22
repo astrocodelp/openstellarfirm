@@ -39,6 +39,12 @@ export const SETTINGS_SECTIONS = [
     keywords:
       "aside browser logged in sites agent exec repl memory profiles mcp cli",
   },
+  {
+    id: "open-computer",
+    title: "Open Computer",
+    keywords:
+      "open computer nvidia noca sandbox virtual machine desktop browser terminal task agent",
+  },
   { id: "data", title: "Your data", keywords: "data folder delete chats" },
   {
     id: "accessibility",
@@ -99,6 +105,13 @@ export const SETTINGS_PAGES = [
     group: 2,
     keywords: "",
     sections: ["aside"],
+  },
+  {
+    id: "open-computer",
+    title: "Open Computer",
+    group: 2,
+    keywords: "",
+    sections: ["open-computer"],
   },
   {
     id: "deskpets",

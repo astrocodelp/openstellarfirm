@@ -514,11 +514,20 @@ export function joinGates(
   };
 }
 
+/** How one command is run. Aside's commands need none of it. */
+export interface RunOptions {
+  timeoutMs?: number;
+  /** Kills the command when aborted. */
+  signal?: AbortSignal;
+  env?: NodeJS.ProcessEnv;
+}
+
 /** Runs a short command with no shell. Tests pass a fake one. */
 export type RunCommand = (
   file: string,
   args: string[],
-) => Promise<{ code: number | null; stdout: string }>;
+  options?: RunOptions,
+) => Promise<{ code: number | null; stdout: string; stderr?: string }>;
 
 const realRun: RunCommand = (file, args) =>
   new Promise((resolve) => {
@@ -538,7 +547,7 @@ const realRun: RunCommand = (file, args) =>
     );
   });
 
-function realIsProgram(path: string): boolean {
+export function realIsProgram(path: string): boolean {
   try {
     if (!statSync(path).isFile()) return false;
     accessSync(path, constants.X_OK);
@@ -556,11 +565,12 @@ export interface FindDeps {
 }
 
 /**
- * Where the `aside` program is. A path the person set is used as it is, or
- * not at all. Otherwise the PATH is looked along, then the places Aside's
- * installer and Homebrew use.
+ * Where a program is. A path the person set is used as it is, or not at all.
+ * Otherwise the PATH is looked along, then the places installers and
+ * Homebrew use.
  */
-export function findAside(
+export function findProgram(
+  name: string,
   cliPath: string | undefined,
   deps: FindDeps,
 ): string | undefined {
@@ -572,10 +582,18 @@ export function findAside(
     "/usr/local/bin",
   ];
   for (const dir of dirs) {
-    const candidate = join(dir, "aside");
+    const candidate = join(dir, name);
     if (deps.isProgram(candidate)) return candidate;
   }
   return undefined;
+}
+
+/** Where the `aside` program is. */
+export function findAside(
+  cliPath: string | undefined,
+  deps: FindDeps,
+): string | undefined {
+  return findProgram("aside", cliPath, deps);
 }
 
 const VERSION = /^\s*v?(\d+(?:\.\d+){1,4})\b/;

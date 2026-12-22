@@ -7,6 +7,20 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Added
+
+- Open Computer, off until you turn it on: assistants can hand one whole task to
+  NVIDIA's Open Computer Agent (`noca`), which works a machine you link to it.
+  Starting a task, approving a step and sending it a message ask every time.
+  See `docs/OPEN-COMPUTER.md`.
+- An "Open Computer" ready-made assistant and a "Computer tasks" skill, ticked
+  by twelve ready-made assistants.
+
+### Changed
+
+- The Scientist, Coder and Mechanical engineer briefs now say they cannot run
+  programs only when the chat has no computer.
+
 ## [0.3.0-rc.2] - 2026-12-15
 
 ### Changed
