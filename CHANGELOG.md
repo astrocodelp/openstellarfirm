@@ -7,6 +7,14 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.1] - 2026-12-23
+
+### Fixed
+
+- On Linux, version 0.3.0 and earlier asked a Google address for a spelling
+  dictionary each time the app started. It was a plain download request for a
+  dictionary file. The app no longer makes it.
+
 ## [0.3.0] - 2026-12-23
 
 ### Added
@@ -395,7 +403,8 @@ product name was set used `~/.config/openstellarfirm`.
   scripts pin their build images by digest, and a release build runs only in
   a Fly app named for it (there is no default).
 
-[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0...HEAD
+[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.1...HEAD
+[0.3.1]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0...v0.3.1
 [0.3.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/astrocodelp/openstellarfirm/releases/tag/v0.1.0

@@ -2,7 +2,12 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { MenuItemConstructorOptions } from "electron";
 import { describe, expect, it } from "vitest";
-import { menuTemplate, REFUSED_SWITCHES, refusedLaunch } from "./app-menu";
+import {
+  menuTemplate,
+  noSpellingLanguages,
+  REFUSED_SWITCHES,
+  refusedLaunch,
+} from "./app-menu";
 
 /** Every role and label in a menu, submenus included. */
 function walk(items: MenuItemConstructorOptions[]): string[] {
@@ -45,6 +50,33 @@ describe("the app's menu", () => {
     }
     // The menu still hides until Alt on Linux and Windows.
     expect(index).toContain('autoHideMenuBar: process.platform !== "darwin"');
+  });
+});
+
+describe("spelling dictionaries", () => {
+  it("leaves every session with no language, so there is none to download", () => {
+    let created:
+      | Parameters<Parameters<typeof noSpellingLanguages>[0]["on"]>[1]
+      | undefined;
+    noSpellingLanguages({
+      on: (_event, listener) => {
+        created = listener;
+      },
+    });
+    // The default session and the reader's, each with a saved language.
+    for (let made = 0; made < 2; made++) {
+      let languages = ["en-US"];
+      created?.({
+        setSpellCheckerLanguages: (next) => {
+          languages = next;
+        },
+      });
+      expect(languages).toEqual([]);
+    }
+    // Registered before the app is ready, or the default session is missed.
+    const call = index.indexOf("\nnoSpellingLanguages(app);");
+    expect(call).toBeGreaterThan(-1);
+    expect(call).toBeLessThan(index.indexOf("app.whenReady()"));
   });
 });
 
