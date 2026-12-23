@@ -24,8 +24,9 @@ import type { PlannedCall } from "./tools";
 /**
  * NVIDIA's Open Computer Agent (NOCA), driven through its command line
  * program `noca`. The assistant hands it one whole task and reads what came
- * back. NOCA's JSON shapes are not documented, so everything it prints is
- * read as outside text and parsed defensively.
+ * back. NVIDIA does not document NOCA's JSON; the shape read here is what its
+ * v0.0.2 command line and agent code print. All of it is outside text, checked
+ * before use.
  *
  * The rule, in one place. Starting a task asks every time, with the whole
  * task on the card. So does approving a step or sending NOCA a message, and
@@ -46,31 +47,45 @@ const MAX_REQUEST_ID = 200;
 /** How long one command may take. Starting may wait for the sandbox. */
 const COMMAND_MS = 30_000;
 const START_MS = 120_000;
+/** `noca task stop` itself waits up to a minute for the task to confirm. */
+const STOP_MS = 75_000;
 /** How many tasks' last words are kept. */
 const MAX_REMEMBERED = 50;
-const MAX_JSON_DEPTH = 40;
+/** How much of one event goes into an answer. */
+const MAX_EVENT_CHARS = 200;
 
 type StateGroup = "busy" | "waiting" | "halted" | "done";
 
-/** NOCA's states, from its runtime and its command line. */
+/** The `state` that `task status` gives. Anything else is unknown. */
 const STATES: ReadonlyMap<string, StateGroup> = new Map([
   ["starting", "busy"],
   ["running", "busy"],
-  ["planning", "busy"],
-  ["pausing", "busy"],
-  ["awaiting_input", "waiting"],
   ["awaiting_feedback", "waiting"],
   ["paused", "halted"],
   ["interrupted", "halted"],
   ["completed", "done"],
-  ["succeeded", "done"],
   ["failed", "done"],
   ["stopped", "done"],
 ]);
 
-function parseJson(text: string): { value: unknown } | undefined {
+/** One thing NOCA asked the person: an approval or a question. */
+interface Asked {
+  id: string;
+  status: string;
+  payload: unknown;
+}
+
+/** What `task status` said about a task, as far as this app reads it. */
+export interface Task {
+  state: string | undefined;
+  requests: Asked[];
+  final: unknown;
+  steps: unknown[];
+}
+
+function parseJson(text: string): unknown {
   try {
-    return { value: JSON.parse(text) as unknown };
+    return JSON.parse(text) as unknown;
   } catch {
     return undefined;
   }
@@ -80,130 +95,82 @@ function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
 }
 
-const isStateKey = (key: string) => key === "state" || key === "status";
-
-/** One answer from several words, or nothing when they disagree. */
-function agreed(words: string[]): string | undefined {
-  const known = words.filter((w) => STATES.has(w));
-  const first = known[0];
-  if (!first) return undefined;
-  const same = (word: string) =>
-    STATES.get(word) === "done"
-      ? word === "succeeded"
-        ? "completed"
-        : word
-      : STATES.get(word);
-  return known.every((w) => same(w) === same(first)) ? first : undefined;
-}
-
-/**
- * The task's state in what `task status` printed: the shallowest `state` or
- * `status` that is a state NOCA has, looking in objects only, never in lists
- * of steps or events. A finished state is not believed when something above
- * it says a state this app does not know.
- */
-export function findState(text: string): string | undefined {
-  const parsed = parseJson(text);
-  let levels: string[][];
-  if (parsed) {
-    let root = parsed.value;
-    if (Array.isArray(root) && root.length === 1) root = root[0];
-    levels = [];
-    let here = isObject(root) ? [root] : [];
-    while (here.length > 0 && levels.length < MAX_JSON_DEPTH) {
-      const words: string[] = [];
-      const next: Record<string, unknown>[] = [];
-      for (const node of here) {
-        for (const [key, value] of Object.entries(node)) {
-          if (isStateKey(key) && typeof value === "string")
-            words.push(value.toLowerCase());
-          else if (isObject(value)) next.push(value);
-        }
-      }
-      levels.push(words);
-      here = next;
-    }
-  } else {
-    // Plain text: only a line that says the state and nothing else.
-    levels = [
-      [
-        ...text.matchAll(
-          /^[ \t]*(?:state|status)[ \t]*:[ \t]*([A-Za-z_]+)[ \t]*\r?$/gim,
-        ),
-      ].map((m) => (m[1] ?? "").toLowerCase()),
-    ];
-  }
-  let unknownAbove = false;
-  for (const words of levels) {
-    const unknown = words.some((w) => !STATES.has(w));
-    if (words.some((w) => STATES.has(w))) {
-      const state = agreed(words);
-      if (!state) return undefined;
-      if (STATES.get(state) === "done" && (unknownAbove || unknown))
-        return undefined;
-      return state;
-    }
-    unknownAbove ||= unknown;
-  }
-  return undefined;
-}
-
-/**
- * Every object with a property that is the request id, and something else to
- * say about it. An object found holds all that is under it.
- */
-function matches(
-  value: unknown,
-  requestId: string,
-  found: unknown[],
-  depth: number,
-): void {
-  if (depth > MAX_JSON_DEPTH || typeof value !== "object" || value === null)
-    return;
-  if (isObject(value)) {
-    const values = Object.values(value);
-    if (values.includes(requestId) && values.some((v) => v !== requestId)) {
-      found.push(value);
-      return;
-    }
-  }
-  for (const child of Object.values(value))
-    matches(child, requestId, found, depth + 1);
-}
-
-const escaped = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
-
-/**
- * NOCA's own words about one request, from what `task status` and `task
- * feedback list` printed: the object that holds the id, or, for plain text,
- * the whole text that names it. Nothing when neither has it.
- */
-export function requestText(
-  requestId: string,
-  texts: string[],
-): string | undefined {
-  const blocks = new Set<string>();
-  const whole = new RegExp(
-    `(?<![A-Za-z0-9_-])${escaped(requestId)}(?![A-Za-z0-9_-])`,
+function isRequestId(value: unknown): value is string {
+  return (
+    typeof value === "string" &&
+    value !== "" &&
+    value.length <= MAX_REQUEST_ID &&
+    !/\p{Cc}/u.test(value)
   );
-  for (const text of texts) {
-    if (!text.trim()) continue;
-    const parsed = parseJson(text);
-    if (!parsed) {
-      if (whole.test(text)) blocks.add(text.trim());
-      continue;
-    }
-    const found: unknown[] = [];
-    matches(parsed.value, requestId, found, 0);
-    for (const item of found) blocks.add(JSON.stringify(item, null, 2));
-  }
-  return blocks.size > 0 ? [...blocks].join("\n\n") : undefined;
 }
 
-/** What NOCA last printed about one task. */
-export interface LastSaid {
-  status: string;
-  feedback: string;
+export function readTask(text: string): Task | undefined {
+  const value = parseJson(text);
+  if (!isObject(value)) return undefined;
+  const { state, requests, final, steps } = value;
+  return {
+    state: typeof state === "string" && STATES.has(state) ? state : undefined,
+    requests: (Array.isArray(requests) ? requests : []).flatMap((r) =>
+      isObject(r) &&
+      r.kind === "input" &&
+      isRequestId(r.id) &&
+      typeof r.status === "string" &&
+      r.payload !== undefined
+        ? [{ id: r.id, status: r.status, payload: r.payload }]
+        : [],
+    ),
+    final: final ?? undefined,
+    steps: Array.isArray(steps) ? steps : [],
+  };
+}
+
+/** NOCA's own words about one request: all of it, its id not said twice. */
+function askText({ id, payload }: Asked): string {
+  let said = payload;
+  if (isObject(payload) && payload.request_id === id) {
+    const { request_id: _, ...rest } = payload;
+    said = rest;
+  }
+  return JSON.stringify(said, null, 2);
+}
+
+/** The request, if it still waits for an answer. If not, why nothing is sent. */
+function pendingRequest(id: string, requestId: string, task: Task): Asked {
+  if (task.state && STATES.get(task.state) === "done")
+    throw new FolderError(
+      `Task ${id} is already over (${task.state}), so nothing was sent.`,
+    );
+  const asked = task.requests.find((r) => r.id === requestId);
+  if (!asked)
+    throw new FolderError(
+      `NOCA shows no request ${requestId} in task ${id}, so nothing was sent. Call open_computer_status for the requests that are waiting.`,
+    );
+  if (asked.status !== "pending")
+    throw new FolderError(
+      `Request ${requestId} of task ${id} was already answered or replaced, so nothing was sent.`,
+    );
+  return asked;
+}
+
+/** The last events, newest first, each cut short and marked where it is. */
+function eventLines(text: string): string {
+  const parsed = parseJson(text);
+  if (!isObject(parsed) || !Array.isArray(parsed.events))
+    return "NOCA's events could not be read.";
+  return parsed.events
+    .map((event: unknown) => {
+      if (!isObject(event)) return cut(JSON.stringify(event), MAX_EVENT_CHARS);
+      const { kind, data } = event;
+      let said = data;
+      if (isObject(data)) {
+        // NOCA's own bookkeeping, long and of no use to a reader.
+        const { checkpoint: _, ...rest } = data;
+        said = rest;
+      }
+      return cut(`${String(kind)} ${JSON.stringify(said)}`, MAX_EVENT_CHARS);
+    })
+    .reverse()
+    .join("\n");
 }
 
 export interface OpenComputerGateDeps {
@@ -215,7 +182,7 @@ export interface OpenComputerGateDeps {
   env: NodeJS.ProcessEnv;
   signal: AbortSignal;
   /** Kept between answers, so a later answer can show what was asked. */
-  said: Map<string, LastSaid>;
+  said: Map<string, Task>;
   now(): number;
   sleep(ms: number, signal: AbortSignal): Promise<void>;
   newId(): string;
@@ -313,28 +280,44 @@ function words(value: unknown, what: string): string {
   return text;
 }
 
-/** NOCA's error output, cut short: outside text. */
+/** NOCA's error codes that are worth saying in other words. */
+const ERROR_WORDS: Record<string, string> = {
+  terminal_task: "the task is already over",
+  response_conflict: "that request already has another answer",
+};
+
+/** NOCA's error output as one short phrase: outside text. */
 function nocaSaid(stderr: string | undefined): string {
-  const line = plain(stderr, 200);
+  const line = plain(stderr, 200)
+    .replace(/^Error: /, "")
+    .replace(
+      /^noca-agent: (\w+): (.*)$/,
+      (_, code: string, message: string) =>
+        ERROR_WORDS[code] ??
+        (message === code ? code.replaceAll("_", " ") : message),
+    );
   return line ? ` NOCA said: ${line}` : "";
 }
 
+/** What `noca task stop` prints when the task has not stopped in time. */
+const UNCONFIRMED = /task did not stop|deadline exceeded|signal: killed/;
+
+const noTask = (stderr: string | undefined) =>
+  /\btask_not_found\b/.test(stderr ?? "");
+
 function cut(text: string, max: number): string {
-  return text.length > max ? `${text.slice(0, max - 1)}…` : text;
+  return text.length > max
+    ? `${text.slice(0, max)}… (cut: ${max.toLocaleString("en-US")} of ${text.length.toLocaleString("en-US")} characters shown)`
+    : text;
 }
 
 const STATE_WORDS: Record<string, string> = {
   starting: "is still running (starting)",
   running: "is still running",
-  planning: "is still running (planning)",
-  pausing: "is still running (pausing)",
-  awaiting_input: "is waiting for an answer",
   awaiting_feedback: "is waiting for an answer",
   paused: "is paused",
   interrupted: "was interrupted",
   completed:
-    "finished, by NOCA's own report. That does not show the work is right",
-  succeeded:
     "finished, by NOCA's own report. That does not show the work is right",
   failed: "failed",
   stopped: "was stopped",
@@ -384,7 +367,7 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
     for (const id of live) {
       // Not tied to the stopped answer, or it would be killed at once.
       void (launching.get(id) ?? Promise.resolve()).then(() =>
-        noca(taskArgs(["stop"], id), COMMAND_MS, null),
+        noca(taskArgs(["stop"], id), STOP_MS, null),
       );
     }
     live.clear();
@@ -404,9 +387,9 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
     return result;
   };
 
-  const remember = (id: string, last: LastSaid) => {
+  const remember = (id: string, task: Task) => {
     deps.said.delete(id);
-    deps.said.set(id, last);
+    deps.said.set(id, task);
     const oldest = deps.said.keys().next().value;
     if (deps.said.size > MAX_REMEMBERED && oldest !== undefined)
       deps.said.delete(oldest);
@@ -419,38 +402,40 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
       stopped();
       const status = await read(["status"], id);
       stopped();
-      if (status.code !== 0)
+      if (status.code !== 0) {
+        if (noTask(status.stderr)) {
+          live.delete(id);
+          throw new FolderError(`${note}NOCA has no task ${id}.`);
+        }
         return `${note}Task ${id}: NOCA could not say how it is going.${nocaSaid(status.stderr)} It may still be running. Call open_computer_status with this id to check.`;
-      const state = findState(status.stdout);
+      }
+      const task = readTask(status.stdout);
+      const state = task?.state;
       const group = state ? STATES.get(state) : undefined;
       if (group === "busy" && deps.now() < until) {
         await deps.sleep(POLL_MS, signal);
         continue;
       }
       if (group === "done") live.delete(id);
-      const parts: [string, string][] = [["Status", status.stdout]];
-      let feedback = "";
-      if (group !== "busy" && group !== "done") {
-        const asked = await read(["feedback", "list"], id);
-        if (asked.code === 0) {
-          feedback = asked.stdout;
-          parts.push(["Questions", feedback]);
-        }
-      }
-      remember(id, { status: status.stdout, feedback });
-      if (group === "done") {
-        const result = await read(["result"], id);
-        parts.push([
-          "Result",
-          result.code === 0
-            ? result.stdout
-            : `NOCA gave no result.${nocaSaid(result.stderr)}`,
-        ]);
-      } else if (group === "busy" || group === "halted") {
+      if (task) remember(id, task);
+      const pending =
+        group === "done"
+          ? []
+          : (task?.requests.filter((r) => r.status === "pending") ?? []);
+      const parts: [string, string][] = pending.map((r) => [
+        `Request ${r.id}`,
+        askText(r),
+      ]);
+      if (group === "done" && task?.final !== undefined)
+        parts.push(["Final report", JSON.stringify(task.final, null, 2)]);
+      else if (group !== "waiting") {
+        if (task?.steps.length)
+          parts.push(["Steps", JSON.stringify(task.steps)]);
         const events = await read(["events"], id, "--limit=20");
-        if (events.code === 0) parts.push(["Last events", events.stdout]);
+        stopped();
+        if (events.code === 0)
+          parts.push(["Last events, newest first", eventLines(events.stdout)]);
       }
-      stopped();
       let head = `${note}Task ${id} ${
         state
           ? `${STATE_WORDS[state]}.`
@@ -458,21 +443,28 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
       }`;
       if (group === "busy")
         head += " Call open_computer_status with this id to keep watching.";
-      if (group === "waiting")
-        head +=
-          " Its question, or the tool it wants to use, is below. Answer with open_computer_answer.";
-      // Each part keeps a share, so a long status never hides the rest.
-      const share = Math.floor(
-        (MAX_RESULT_CHARS - head.length - 200) / parts.length,
+      if (group === "waiting") {
+        if (pending.length > 0)
+          head +=
+            " Its question, or the tool it wants to use, is below. Answer with open_computer_answer and that request id.";
+        else if (task?.requests.some((r) => r.status === "answered"))
+          head +=
+            " It has an answer that it has not acted on yet. The person can resume it in NOCA.";
+        else
+          head +=
+            " This app found no request to answer. The person can look in NOCA.";
+      }
+      // Each part keeps a share, so a long one never hides the rest.
+      const share = Math.max(
+        MAX_EVENT_CHARS,
+        Math.floor((MAX_RESULT_CHARS - head.length) / parts.length) - 150,
       );
       return cut(
         [
           head,
-          ...parts.map(
-            ([name, text]) => `${name}:\n${cut(text.trim(), share)}`,
-          ),
+          ...parts.map(([name, text]) => `${name}:\n${cut(text, share)}`),
         ].join("\n\n"),
-        MAX_RESULT_CHARS,
+        MAX_RESULT_CHARS - 100,
       );
     }
   }
@@ -550,12 +542,7 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
   ): PlannedCall {
     const id = checkTaskId(args.task_id);
     const requestId = args.request_id;
-    if (
-      typeof requestId !== "string" ||
-      !requestId ||
-      requestId.length > MAX_REQUEST_ID ||
-      /\p{Cc}/u.test(requestId)
-    )
+    if (!isRequestId(requestId))
       throw new FolderError("Give the request_id from the task's status.");
     const given = (v: unknown) => v !== undefined && v !== null && v !== "";
     const { decision } = args;
@@ -568,34 +555,39 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
       : undefined;
     const asks = decision !== "deny";
 
-    const last = deps.said.get(id);
-    const shown =
-      asks && last
-        ? requestText(requestId, [last.status, last.feedback])
-        : undefined;
+    let shown: string | undefined;
+    if (asks) {
+      const last = deps.said.get(id);
+      if (!last)
+        throw new FolderError(
+          `What NOCA asks in task ${id} has not been read yet, so it cannot be shown for the person's Approve. Call open_computer_status first.`,
+        );
+      shown = askText(pendingRequest(id, requestId, last));
+    }
     const planned = call(
       `Answering ${OPEN_COMPUTER_LABEL}`,
       `Answered ${OPEN_COMPUTER_LABEL}`,
       async () => {
-        if (asks) {
-          // What was approved must still be what is asked.
-          const status = await read(["status"], id);
-          const feedback = await read(["feedback", "list"], id);
-          stopped();
-          if (status.code !== 0)
-            throw new FolderError(
-              `NOCA could not be read again, so nothing was sent.${nocaSaid(status.stderr)}`,
-            );
-          const now = {
-            status: status.stdout,
-            feedback: feedback.code === 0 ? feedback.stdout : "",
-          };
-          remember(id, now);
-          if (requestText(requestId, [now.status, now.feedback]) !== shown)
-            throw new FolderError(
-              "What NOCA asks has changed since the card, so nothing was sent. Call open_computer_status and answer again.",
-            );
-        }
+        // It must still wait for an answer, and ask what was approved.
+        const status = await read(["status"], id);
+        stopped();
+        if (status.code !== 0)
+          throw new FolderError(
+            noTask(status.stderr)
+              ? `NOCA has no task ${id}, so nothing was sent.`
+              : `NOCA could not be read again, so nothing was sent.${nocaSaid(status.stderr)}`,
+          );
+        const task = readTask(status.stdout);
+        if (!task)
+          throw new FolderError(
+            "NOCA's status could not be read, so nothing was sent.",
+          );
+        remember(id, task);
+        const now = pendingRequest(id, requestId, task);
+        if (asks && askText(now) !== shown)
+          throw new FolderError(
+            "What NOCA asks has changed since the card, so nothing was sent. Call open_computer_status and answer again.",
+          );
         const sent = await noca(
           taskArgs(
             ["respond"],
@@ -625,11 +617,7 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
         );
       },
     );
-    if (!asks) return planned;
-    if (!shown)
-      throw new FolderError(
-        `That request is not in what NOCA last said about task ${id}, so it cannot be shown for the person's Approve. Call open_computer_status first, or the person can answer it in NOCA itself.`,
-      );
+    if (shown === undefined) return planned;
     // What would be sent comes first, so NOCA's words cannot pose as it.
     const detail = [
       `Sandbox: ${sandbox}`,
@@ -643,7 +631,7 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
     ].join("\n");
     if (!fitsCard(detail))
       throw new FolderError(
-        "What NOCA asked is too long to show in full for the person's Approve. The person can answer it in NOCA itself.",
+        "What NOCA asked is too long to show in full for the person's Approve, so nothing was sent. The person can answer it in NOCA itself.",
       );
     return {
       ...planned,
@@ -684,13 +672,28 @@ export function buildOpenComputerGate(deps: OpenComputerGateDeps): {
         `Stopping an ${OPEN_COMPUTER_LABEL} task`,
         `Stopped an ${OPEN_COMPUTER_LABEL} task`,
         async () => {
-          const result = await noca(taskArgs(["stop"], id));
-          if (result.code !== 0)
-            throw new FolderError(
-              `NOCA did not confirm the stop of task ${id}.${nocaSaid(result.stderr)} Call open_computer_status to check.`,
-            );
-          live.delete(id);
-          return `NOCA was told to stop task ${id}.`;
+          // So the person's Stop, which ends this command, sends it again.
+          live.add(id);
+          const result = await noca(taskArgs(["stop"], id), STOP_MS);
+          stopped();
+          // Cut off here, or NOCA's own minute of waiting ran out.
+          if (result.code === null || UNCONFIRMED.test(result.stderr ?? ""))
+            return `The stop of task ${id} was asked for, but is not confirmed yet. Call open_computer_status to check.`;
+          if (result.code === 0) {
+            live.delete(id);
+            return `NOCA was told to stop task ${id}.`;
+          }
+          if (noTask(result.stderr)) {
+            live.delete(id);
+            throw new FolderError(`NOCA has no task ${id}.`);
+          }
+          if (/\bterminal_task\b/.test(result.stderr ?? "")) {
+            live.delete(id);
+            return `Task ${id} was already over, so there was nothing to stop.`;
+          }
+          throw new FolderError(
+            `NOCA did not confirm the stop of task ${id}.${nocaSaid(result.stderr)} Call open_computer_status to check.`,
+          );
         },
       );
     },
@@ -747,7 +750,8 @@ function realSleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
-const NOCA_VERSION = /\bnoca\s+v?(\d+(?:\.\d+){1,3})/i;
+/** A release prints a number; a build from source prints `dev`. */
+const NOCA_VERSION = /\bnoca\s+v?(\d+(?:\.\d+){1,3}|dev\b)/i;
 
 export interface OpenComputerDeps {
   settings(): OpenComputerSettings | undefined;
@@ -774,7 +778,7 @@ export class OpenComputerService {
   private found:
     | { status: OpenComputerStatus; path?: string; sandbox?: string }
     | undefined;
-  private readonly said = new Map<string, LastSaid>();
+  private readonly said = new Map<string, Task>();
 
   constructor(private readonly deps: OpenComputerDeps) {}
 
