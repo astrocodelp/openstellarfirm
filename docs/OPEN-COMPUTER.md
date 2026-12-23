@@ -55,11 +55,12 @@ assistant never uses it.
 
 - The start card shows the sandbox and the whole task, and says which way NOCA
   will ask.
-- The answer card shows **what NOCA asked in NOCA's own words**, never the
-  assistant's description of it. If the app cannot find that request in what
-  NOCA last said, or it is too long to show whole, nothing is sent: answer it
-  in NOCA itself. After you approve, the app reads the request again and sends
-  nothing if it changed.
+- The answer card shows **what NOCA asked in NOCA's own words**, every field
+  of it, never the assistant's description. Only a request that still waits for
+  an answer can be answered. The app reads it again before it sends an approval,
+  a message or a no, and sends nothing if the task is over, the request was
+  already answered or is not there, or it changed since the card. If it is too
+  long to show whole, nothing is sent either: answer it in NOCA itself.
 - Nothing of Open Computer's can be allowed for good.
 - The app never repeats a start or an answer by itself.
 
@@ -71,6 +72,9 @@ still running, then says so.
 
 Pressing **Stop** ends the command that is running and sends `noca task stop`
 for each task that answer started or resumed and that is not known to be over.
+NOCA waits up to a minute for the task to confirm, and the app gives it 75
+seconds. If it has not confirmed by then, the assistant says the stop was asked
+for but is not confirmed yet.
 An answer that ends normally **leaves a running task running**, and so does
 quitting the app: ask for its status later, or stop it in NOCA.
 
@@ -78,7 +82,7 @@ quitting the app: ask for its status later, or stop it in NOCA.
 
 - The task you approve goes to NOCA on this computer. NOCA sends it, and
   pictures of the linked machine's screen, to the model set in NOCA.
-- What NOCA prints (status, questions, results, events) goes to the model of
+- What NOCA prints (questions, final reports, steps, events) goes to the model of
   your assistant, marked as information, not instructions. It counts as private
   text for the rest of that answer.
 - NOCA keeps its own records. The app keeps the chat, and holds NOCA's last
@@ -117,12 +121,14 @@ while Open Computer is on an empty chat offers one as a starter.
 
 ## Limits
 
-- Written from NVIDIA's docs for NOCA v0.0.1. **It has not yet been run against
-  a real NOCA install.**
-- NVIDIA does not document the shapes of NOCA's JSON output, so the app reads it
-  defensively. A state it cannot read is never called finished. If NOCA's
-  request changes on every read (a clock in it, say), the app keeps refusing to
-  send an approval: answer it in NOCA itself.
+- Run against NVIDIA's real v0.0.2 `noca` command line and agent code, with a
+  scripted model and stand-ins for the sandbox and the desktop. **It has not yet
+  been run with a full NOCA install and a real desktop.**
+- NVIDIA does not document NOCA's JSON output. The app reads the shape v0.0.2
+  prints and treats it as outside text. A state it does not know is never called
+  finished.
+- If an answer was sent but NOCA did not resume the task, the app does not send
+  it again: resume the task in NOCA.
 - One task at a time on a sandbox.
 - A finished task is NOCA's own report. Check the files or the screen it speaks
   of before you rely on it.

@@ -5,44 +5,113 @@ import type { RunCommand, RunOptions } from "./aside";
 import type { TurnEvent, WireMessage } from "./models";
 import {
   buildOpenComputerGate,
-  findState,
-  type LastSaid,
   OpenComputerService,
   POLL_MS,
-  requestText,
+  readTask,
   SETTLE_MS,
+  type Task,
 } from "./open-computer";
 
-/* Offline only: `noca` is played by a fake `run`. It is never started. */
+/*
+ * Offline only: `noca` is played by a fake `run`. It is never started. What it
+ * prints is trimmed from what NOCA v0.0.2 printed for a scripted model.
+ */
 
 const ID = "osf-0123456789ab";
 const json = (value: unknown) => ({ code: 0, stdout: JSON.stringify(value) });
 type Reply = { code: number | null; stdout: string; stderr?: string };
+const failed = (stderr: string): Reply => ({ code: 1, stdout: "", stderr });
+const agentError = (code: string) =>
+  failed(`Error: noca-agent: ${code}: ${code}\n`);
 
-/** What the command is, such as "task status" or "task feedback list". */
+/** One thing NOCA asks before it uses a tool. */
+function approval(
+  n: number,
+  status = "pending",
+  command = "echo check",
+  extra: object = {},
+) {
+  const id = `request-${n}`;
+  return {
+    id,
+    kind: "input",
+    payload: {
+      approvals: [
+        {
+          args: { command: "run", shell_command: command },
+          call_id: `call-terminal-${n}`,
+          profile: "terminal_use",
+          step_id: "verify",
+          tool: "terminal",
+        },
+      ],
+      question: "Approve or deny these tool calls before continuing.",
+      request_id: id,
+      ...extra,
+    },
+    response: status === "pending" ? null : { decision: "approve" },
+    status,
+  };
+}
+
+/** What `task status` prints. */
+function status(state: string, requests: object[] = [], final: unknown = null) {
+  return json({
+    checkpoint: { approve_tools: false, request_limit: 20 },
+    final,
+    query: "Verify check output",
+    requests,
+    state,
+    status: state === "awaiting_feedback" ? "awaiting_input" : state,
+    steps: [{ status: state, step_id: "verify" }],
+    task_id: ID,
+  });
+}
+
+const FINAL = { conclusion: "Output verified", requirements: [] };
+const events = json({
+  task_id: ID,
+  events: [
+    { seq: 312, kind: "created", type: "created", data: { mode: "x" } },
+    {
+      seq: 313,
+      kind: "progress",
+      type: "progress",
+      data: { checkpoint: { request_limit: 20 }, status: "planning" },
+    },
+    {
+      seq: 316,
+      kind: "audit",
+      type: "audit",
+      data: { instructions: "Plan. ".repeat(100) },
+    },
+  ],
+});
+
+/** What the command is, such as "task status". */
 function verb(args: string[]): string {
   const at = args.indexOf("task");
-  const words = args.slice(at, at + 3);
-  if (words[1] !== "feedback") words.length = 2;
-  return words.join(" ");
+  return args.slice(at, at + 2).join(" ");
 }
 
 function harness(
-  replies: Partial<Record<string, Reply | (() => Reply)>> = {},
+  replies: Partial<
+    Record<string, Reply | ((options?: RunOptions) => Reply)>
+  > = {},
   options: { wholeTask?: boolean } = {},
 ) {
   const calls: { args: string[]; options?: RunOptions }[] = [];
   const stop = new AbortController();
-  const said = new Map<string, LastSaid>();
+  const said = new Map<string, Task>();
   let clock = 0;
   const run: RunCommand = async (_file, args, runOptions) => {
     calls.push({ args, ...(runOptions ? { options: runOptions } : {}) });
     const reply = replies[verb(args)];
-    if (typeof reply === "function") return reply();
+    if (typeof reply === "function") return reply(runOptions);
     if (reply) return reply;
     return verb(args) === "task status"
-      ? json({ state: "completed" })
-      : json({});
+      ? status("completed", [], FINAL)
+      : json({ events: [] });
   };
   const built = buildOpenComputerGate({
     path: "/a/noca",
@@ -157,71 +226,98 @@ describe("open_computer_start", () => {
 });
 
 describe("watching a task", () => {
-  it("polls while it runs, then gives the result", async () => {
-    const states = ["starting", "planning", "running", "succeeded"];
+  it("polls while it runs, then gives NOCA's final report", async () => {
+    const states = ["starting", "running", "running", "completed"];
     const h = harness({
-      "task status": () => json({ task: { state: states.shift() } }),
-      "task result": json({ summary: "three files" }),
+      "task status": () => {
+        const state = states.shift() as string;
+        return status(state, [], state === "completed" ? FINAL : null);
+      },
     });
     const text = await h.plan("status", { task_id: ID }).run();
     expect(h.clock()).toBe(3 * POLL_MS);
     expect(text).toContain("finished, by NOCA's own report");
-    expect(text).toContain("three files");
-    expect(h.ran().at(-1)).toBe("task result");
+    expect(text).toContain("Output verified");
+    expect(text).not.toContain("request_limit");
+    expect(h.ran()).not.toContain("task result");
+    expect(h.ran()).not.toContain("task events");
   });
 
-  it("gives the questions when NOCA waits, and events when it is paused", async () => {
-    for (const state of ["awaiting_input", "awaiting_feedback"]) {
-      const h = harness({
-        "task status": json({ state }),
-        "task feedback list": json([{ question: "which folder?" }]),
-      });
-      const text = await h.plan("status", { task_id: ID }).run();
-      expect(text).toContain("waiting for an answer");
-      expect(text).toContain("which folder?");
-    }
-    const paused = harness({
-      "task status": { code: 0, stdout: "State: paused\n" },
-      "task events": json([{ note: "clicked" }]),
+  it("gives the steps and last events of a task that is not finished", async () => {
+    const h = harness({
+      "task status": status("running"),
+      "task events": events,
     });
-    expect(await paused.plan("status", { task_id: ID }).run()).toContain(
-      "clicked",
-    );
-    for (const state of ["failed", "stopped"]) {
-      const h = harness({ "task status": json({ status: state }) });
-      await h.plan("status", { task_id: ID }).run();
-      expect(h.ran()).toEqual(["task status", "task result"]);
-    }
-  });
-
-  it("stops waiting at the deadline and never claims an unknown state finished", async () => {
-    const slow = harness({ "task status": json({ state: "running" }) });
-    const text = await slow.plan("status", { task_id: ID }).run();
+    const text = await h.plan("status", { task_id: ID }).run();
+    expect(h.clock()).toBeGreaterThanOrEqual(SETTLE_MS);
     expect(text).toContain("still running");
     expect(text).toContain("open_computer_status");
-    expect(slow.clock()).toBeGreaterThanOrEqual(SETTLE_MS);
-    const odd = harness({
-      "task status": json({
-        state: "queued",
-        step: { status: "completed" },
-      }),
-    });
-    expect(await odd.plan("status", { task_id: ID }).run()).toContain(
-      "Do not take it as finished",
-    );
-    expect(odd.clock()).toBe(0);
-    expect(odd.ran()).not.toContain("task result");
+    expect(text).toContain('"step_id":"verify"');
+    expect(text).toContain('progress {"status":"planning"}');
+    expect(text).toMatch(/\(cut: 200 of \d+ characters shown\)/);
+    expect(text.indexOf("audit")).toBeLessThan(text.indexOf("created"));
+    expect(text).not.toContain("request_limit");
+    for (const state of ["paused", "interrupted", "failed", "stopped"]) {
+      const halted = harness({
+        "task status": status(state),
+        "task events": events,
+      });
+      expect(await halted.plan("status", { task_id: ID }).run()).toContain(
+        "Last events",
+      );
+    }
   });
 
-  it("finds only a state it can trust", () => {
-    expect(findState('{"data":{"status":"Running"}}')).toBe("running");
-    expect(findState('{"events":[{"status":"completed"}]}')).toBeUndefined();
-    expect(findState('{"state":"completed","status":"running"}')).toBe(
-      undefined,
+  it("lists only what still waits, however much was answered before", async () => {
+    const before = Array.from({ length: 12 }, (_, n) =>
+      approval(n, "consumed"),
     );
-    expect(findState("status: completed 3 of 5 steps")).toBeUndefined();
-    expect(findState("Task x\n  state: interrupted")).toBe("interrupted");
-    expect(findState("all completed")).toBeUndefined();
+    const h = harness({
+      "task status": status("awaiting_feedback", [
+        ...before,
+        { id: "stop-1", kind: "stop", payload: {}, status: "pending" },
+        approval(99, "pending", "du -sh /tmp", { risk: "high" }),
+      ]),
+    });
+    const text = await h.plan("status", { task_id: ID }).run();
+    expect(text.match(/^Request request-\d+:$/gm)).toEqual([
+      "Request request-99:",
+    ]);
+    expect(text).not.toContain("stop-1");
+    // Every field once, unknown ones too.
+    expect(text.match(/du -sh/g)).toHaveLength(1);
+    expect(text).toContain('"risk": "high"');
+    expect(text).not.toContain('"request_id"');
+  });
+
+  it("never reads an unknown or missing state as finished", async () => {
+    for (const printed of [
+      status("queued", [], FINAL),
+      json({ status: "succeeded", final: FINAL }),
+      { code: 0, stdout: "State: completed\n" },
+    ]) {
+      const h = harness({ "task status": printed });
+      const text = await h.plan("status", { task_id: ID }).run();
+      expect(text).toContain("Do not take it as finished");
+      expect(text).not.toContain("Final report");
+      expect(h.clock()).toBe(0);
+    }
+    expect(readTask("[]")).toBeUndefined();
+  });
+
+  it("says plainly that there is no such task, and shortens other errors", async () => {
+    const unknown = harness({
+      "task status": agentError("task_not_found"),
+      "task stop": agentError("task_not_found"),
+    });
+    for (const name of ["status", "stop"]) {
+      const said = unknown.plan(name, { task_id: ID }).run();
+      await expect(said).rejects.toThrow(`NOCA has no task ${ID}.`);
+    }
+    const locked = harness({ "task status": agentError("store_busy") });
+    expect(await locked.plan("status", { task_id: ID }).run()).toContain(
+      "NOCA said: store busy It may still be running.",
+    );
   });
 
   it("takes only its own ids", () => {
@@ -235,117 +331,170 @@ describe("watching a task", () => {
 });
 
 describe("open_computer_answer", () => {
-  const asked = (command: string) =>
-    json({
-      state: "awaiting_input",
-      pending: [{ request_id: "req-1", tool: "shell", command }],
-    });
+  const answer = (h: ReturnType<typeof harness>, args: object) =>
+    h.plan("answer", { task_id: ID, request_id: "request-1", ...args });
 
-  async function waiting(command: () => string = () => "ls /tmp") {
-    const h = harness({
-      "task status": () => asked(command()),
-      "task feedback list": json([]),
-    });
+  /** A task whose status a test can change, already looked at once. */
+  async function waiting(command = "ls /tmp") {
+    const now = {
+      reply: status("awaiting_feedback", [approval(1, "pending", command)]),
+    };
+    const h = harness({ "task status": () => now.reply });
     await h.plan("status", { task_id: ID }).run();
     h.calls.length = 0;
-    return h;
+    return { ...h, now };
   }
 
-  it("shows NOCA's own words on the card, then responds and resumes", async () => {
-    const h = await waiting();
-    const planned = h.plan("answer", {
-      task_id: ID,
-      request_id: "req-1",
-      decision: "approve",
+  it("goes from start to approve to the final report", async () => {
+    let state = status("awaiting_feedback", [approval(1)]);
+    const h = harness({
+      "task status": () => state,
+      "task respond": () => {
+        state = status("completed", [approval(1, "consumed")], FINAL);
+        return { code: 0, stdout: "responded\n" };
+      },
     });
-    expect(planned.ask?.detail).toContain('"command": "ls /tmp"');
+    const asked = await h.plan("start", { task: "x" }).run();
+    expect(asked).toContain("Request request-1:");
+    const planned = answer(h, { decision: "approve" });
+    expect(planned.ask?.detail).toContain('"shell_command": "echo check"');
+    expect(planned.ask?.detail).not.toContain('"request_id"');
     expect(planned.ask?.remember).toBeUndefined();
-    expect(h.calls).toEqual([]);
-    await planned.run();
-    expect(h.ran().slice(0, 4)).toEqual([
+    h.calls.length = 0;
+    expect(await planned.run()).toContain("Output verified");
+    expect(h.ran()).toEqual([
       "task status",
-      "task feedback list",
       "task respond",
       "task start",
+      "task status",
     ]);
-    expect(h.calls[2]?.args).toEqual([
+    expect(h.calls[1]?.args).toEqual([
       "task",
       "respond",
       "lab",
       `--task-id=${ID}`,
-      "--request-id=req-1",
+      "--request-id=request-1",
       "--decision=approve",
     ]);
     // A resume carries no query and never pre-approves.
-    expect(h.calls[3]?.args).toEqual([
+    expect(h.calls[2]?.args).toEqual([
       "task",
       "start",
       "lab",
       `--task-id=${ID}`,
     ]);
+    // The task is over: neither a yes nor a no is sent again.
+    h.calls.length = 0;
+    expect(() => answer(h, { decision: "approve" })).toThrow(/already over/);
+    await expect(answer(h, { decision: "deny" }).run()).rejects.toThrow(
+      /already over.*nothing was sent/,
+    );
+    expect(h.ran()).toEqual(["task status"]);
   });
 
-  it("asks for a message, not for a no", async () => {
-    const h = await waiting();
-    const message = h.plan("answer", {
-      task_id: ID,
-      request_id: "req-1",
-      message: "-v use the other folder",
+  it("denies without a card, then shows the next question only", async () => {
+    let state = status("awaiting_feedback", [approval(1)]);
+    const h = harness({
+      "task status": () => state,
+      "task respond": () => {
+        state = status("awaiting_feedback", [
+          approval(1, "consumed"),
+          approval(2, "pending", "echo again"),
+        ]);
+        return { code: 0, stdout: "responded\n" };
+      },
     });
+    const denied = answer(h, { decision: "deny" });
+    expect(denied.ask).toBeUndefined();
+    const text = await denied.run();
+    expect(h.calls[1]?.args.at(-1)).toBe("--decision=deny");
+    expect(text).toContain("Request request-2:");
+    expect(text).not.toContain("Request request-1:");
+    h.calls.length = 0;
+    expect(() => answer(h, { decision: "approve" })).toThrow(
+      /already answered or replaced, so nothing was sent/,
+    );
+    await expect(answer(h, { decision: "deny" }).run()).rejects.toThrow(
+      /already answered/,
+    );
+    expect(h.ran()).toEqual(["task status"]);
+  });
+
+  it("sends a message after its own card", async () => {
+    const h = await waiting();
+    const message = answer(h, { message: "-v use the other folder" });
     expect(message.ask?.detail).toContain('"-v use the other folder"');
     await message.run();
-    expect(h.calls[2]?.args.at(-1)).toBe("--message=-v use the other folder");
-    expect(
-      h.plan("answer", { task_id: ID, request_id: "r9", decision: "deny" }).ask,
-    ).toBeUndefined();
+    expect(h.calls[1]?.args.at(-1)).toBe("--message=-v use the other folder");
   });
 
-  it("refuses a request NOCA did not show, or both or neither answer", async () => {
+  it("refuses what was not shown, both or neither answer, and too much", async () => {
     const h = await waiting();
-    const answer = (args: object) => () =>
-      h.plan("answer", { task_id: ID, request_id: "req-1", ...args });
-    expect(answer({ request_id: "req-2", decision: "approve" })).toThrow(
-      /open_computer_status/,
-    );
-    expect(answer({})).toThrow(/either/);
-    expect(answer({ decision: "approve", message: "x" })).toThrow(/either/);
     expect(() =>
-      harness().plan("answer", {
-        task_id: ID,
-        request_id: "req-1",
-        decision: "approve",
-      }),
-    ).toThrow(/open_computer_status/);
-    expect(h.calls).toEqual([]);
+      answer(h, { request_id: "request-2", decision: "approve" }),
+    ).toThrow(/shows no request request-2.*nothing was sent/);
+    expect(() => answer(h, {})).toThrow(/either/);
+    expect(() => answer(h, { decision: "approve", message: "x" })).toThrow(
+      /either/,
+    );
+    expect(() => answer(harness(), { decision: "approve" })).toThrow(
+      /has not been read yet/,
+    );
+    await expect(
+      answer(h, { request_id: "request-2", decision: "deny" }).run(),
+    ).rejects.toThrow(/shows no request/);
+    expect(h.ran()).toEqual(["task status"]);
+
+    const long = await waiting("x".repeat(200_000));
+    expect(() => answer(long, { decision: "approve" })).toThrow(
+      /too long.*nothing was sent/,
+    );
   });
 
-  it("sends nothing when the request changed after the card", async () => {
-    let command = "ls /tmp";
-    const h = await waiting(() => command);
-    const planned = h.plan("answer", {
-      task_id: ID,
-      request_id: "req-1",
-      decision: "approve",
-    });
-    command = "rm -rf /home";
-    await expect(planned.run()).rejects.toThrow(/nothing was sent/);
-    expect(h.ran()).not.toContain("task respond");
+  it("sends nothing when the request changed or was answered after the card", async () => {
+    for (const [requests, why] of [
+      [[approval(1, "pending", "rm -rf /home")], /changed since the card/],
+      [[approval(1, "consumed", "ls /tmp")], /already answered/],
+      [[], /shows no request/],
+    ] as const) {
+      const h = await waiting();
+      const stale = answer(h, { decision: "approve" });
+      h.now.reply = status("awaiting_feedback", [...requests]);
+      await expect(stale.run()).rejects.toThrow(why);
+      expect(h.ran()).toEqual(["task status"]);
+    }
   });
+});
 
-  it("reads plain text whole, and refuses a request too long for a card", () => {
-    expect(requestText("r1", ["Approve r1: shell ls"])).toBe(
-      "Approve r1: shell ls",
+describe("open_computer_stop", () => {
+  it("gives NOCA's slow stop its time, and admits when it is not confirmed", async () => {
+    // NOCA waits up to a minute for the task to confirm.
+    const slow = (options?: RunOptions) =>
+      (options?.timeoutMs ?? 0) > 60_000
+        ? { code: 0, stdout: "stopped\n" }
+        : { code: null, stdout: "" };
+    const h = harness({ "task stop": slow });
+    expect(await h.plan("stop", { task_id: ID }).run()).toContain(
+      "was told to stop",
     );
-    expect(requestText("r1", ["request r10"])).toBeUndefined();
-    expect(requestText("r1", ['{"id":"r1"}'])).toBeUndefined();
-    const h = harness();
-    h.said.set(ID, {
-      status: JSON.stringify({ id: "r1", body: "x".repeat(200_000) }),
-      feedback: "",
-    });
-    expect(() =>
-      h.plan("answer", { task_id: ID, request_id: "r1", decision: "approve" }),
-    ).toThrow(/too long/);
+    const never = harness({ "task stop": { code: null, stdout: "" } });
+    expect(await never.plan("stop", { task_id: ID }).run()).toContain(
+      "was asked for, but is not confirmed yet",
+    );
+    // NOCA's own minute can run out first: it then fails, in either wording.
+    for (const stderr of [
+      "Error: task did not stop: context deadline exceeded\n",
+      "Error: run sh -c exec noca-native status: signal: killed: \n",
+    ]) {
+      const late = harness({ "task stop": failed(stderr) });
+      expect(await late.plan("stop", { task_id: ID }).run()).toContain(
+        "not confirmed yet",
+      );
+    }
+    const over = harness({ "task stop": agentError("terminal_task") });
+    expect(await over.plan("stop", { task_id: ID }).run()).toContain(
+      "already over",
+    );
   });
 });
 
@@ -355,7 +504,7 @@ describe("the person's Stop", () => {
     const h = harness({
       "task status": () => {
         stopNow();
-        return json({ state: "running" });
+        return status("running");
       },
     });
     stopNow = () => h.stop.abort();
@@ -368,8 +517,9 @@ describe("the person's Stop", () => {
     expect(stops[0]?.args).toEqual(["task", "stop", "lab", `--task-id=${ID}`]);
     // The stop itself is not tied to the stopped answer.
     expect(stops[0]?.options?.signal).toBeUndefined();
+    expect(stops[0]?.options?.timeoutMs).toBeGreaterThan(60_000);
 
-    const ended = harness({ "task status": json({ state: "running" }) });
+    const ended = harness({ "task status": status("running") });
     await ended.plan("start", { task: "x" }).run();
     ended.close();
     ended.stop.abort();
@@ -396,6 +546,7 @@ describe("OpenComputerService", () => {
     settings: OpenComputerSettings | undefined,
     sandboxCode = 0,
     platform: NodeJS.Platform = "linux",
+    version = "0.0.2",
   ) {
     const calls: string[][] = [];
     const paths: (string | undefined)[] = [];
@@ -408,7 +559,10 @@ describe("OpenComputerService", () => {
         calls.push(args);
         paths.push(options?.env?.PATH);
         return args[0] === "version"
-          ? { code: 0, stdout: "noca 0.0.1\ncommit abc\n" }
+          ? {
+              code: 0,
+              stdout: `noca ${version} (commit: none, built: unknown)\n`,
+            }
           : { code: sandboxCode, stdout: "" };
       },
     });
@@ -427,8 +581,8 @@ describe("OpenComputerService", () => {
     const { made, calls, paths } = service({ on: true, sandbox: "lab" });
     expect(await made.status()).toEqual({
       state: "ready",
-      version: "0.0.1",
-      message: "NOCA 0.0.1 is installed and the sandbox “lab” answered.",
+      version: "0.0.2",
+      message: "NOCA 0.0.2 is installed and the sandbox “lab” answered.",
     });
     const answer = await made.forAnswer(signal);
     expect(answer.gate?.specs.map((s) => s.name)).toEqual([
@@ -440,6 +594,15 @@ describe("OpenComputerService", () => {
     answer.close();
     expect(calls).toEqual([["version"], ["sandbox", "status", "lab"]]);
     expect(paths[0]).toContain("/home/me/.local/bin");
+  });
+
+  it("accepts a build from source", async () => {
+    const lab = { on: true, sandbox: "lab" };
+    const { made } = service(lab, 0, "linux", "dev");
+    expect(await made.status()).toMatchObject({
+      state: "ready",
+      version: "dev",
+    });
   });
 
   it("says what is missing and lends nothing", async () => {
