@@ -280,8 +280,8 @@ app's version and operating system. Please do not include a real key.
   `--js-flags`. No window has the developer tools (`devTools` is off in a
   packaged app), and the app sets a menu of its own with the edit, zoom and
   window items and no "Toggle Developer Tools"; on Linux and Windows it still
-  hides until Alt. No window spell-checks, so Chromium never downloads its
-  dictionaries.
+  hides until Alt. No window spell-checks, and every session is given an empty
+  list of spelling languages, so Chromium has no dictionary to download.
 
 ## Known limits
 

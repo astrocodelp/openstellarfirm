@@ -1,8 +1,9 @@
-import type { MenuItemConstructorOptions } from "electron";
+import type { MenuItemConstructorOptions, Session } from "electron";
 
 /**
- * The app's own menu and the switches an installed app refuses to start with.
- * Pure, so a test can read them; `index.ts` builds the menu from this.
+ * The app's own menu, the switches an installed app refuses to start with, and
+ * the spelling languages it takes away. Kept apart from Electron so a test can
+ * read them; `index.ts` builds the menu and hands over the app from this.
  *
  * Electron's default menu has Toggle Developer Tools, and the developer tools
  * can press Approve for the person or read what the page holds. An installed
@@ -76,4 +77,22 @@ export function refusedLaunch(
       (REFUSED_SWITCHES as readonly string[]).includes(name)
     );
   });
+}
+
+/** The one part of Electron's `app` that `noSpellingLanguages` needs. */
+interface SessionSource {
+  on(
+    event: "session-created",
+    listener: (session: Pick<Session, "setSpellCheckerLanguages">) => void,
+  ): unknown;
+}
+
+/**
+ * Gives every session an empty list of spelling languages. On Linux Chromium
+ * downloads a dictionary from Google for each language a session has, whatever
+ * its windows say about spell-checking. Call it before the app is ready, so
+ * the default session is caught too.
+ */
+export function noSpellingLanguages(app: SessionSource): void {
+  app.on("session-created", (session) => session.setSpellCheckerLanguages([]));
 }

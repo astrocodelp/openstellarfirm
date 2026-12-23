@@ -62,7 +62,7 @@ import {
 import { availableUpdate, updateOutNotice } from "../shared/update";
 import { cardText } from "../shared/visible-text";
 import { type AgentDeps, type AgentResult, runAgent } from "./agent";
-import { menuTemplate, refusedLaunch } from "./app-menu";
+import { menuTemplate, noSpellingLanguages, refusedLaunch } from "./app-menu";
 import { ASIDE_LABEL, AsideService, joinGates } from "./aside";
 import {
   type FileReaders,
@@ -1768,8 +1768,8 @@ function createWindow(): BrowserWindow {
       sandbox: true,
       nodeIntegration: false,
       // The developer tools could press Approve for the person: an installed
-      // app has none. No spelling check either: on Linux Chromium would
-      // download its dictionaries from Google for it.
+      // app has none. No spelling check either. This alone does not stop
+      // Chromium downloading a dictionary: `noSpellingLanguages` does.
       devTools: !app.isPackaged,
       spellcheck: false,
     },
@@ -1792,6 +1792,9 @@ function createWindow(): BrowserWindow {
 
 // The reader's scheme has to be known before the app is ready.
 registerReaderScheme();
+
+// Before the app is ready, so no session is made with a spelling language.
+noSpellingLanguages(app);
 
 // An installed app is never driven from outside: a debugging port or pipe,
 // or an inspector, would let another program on this computer press Approve

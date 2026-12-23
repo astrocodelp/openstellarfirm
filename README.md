@@ -29,7 +29,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing           # Linux
 
 ```powershell
 # Windows: compare with the file's line in SHA256SUMS.txt
-Get-FileHash .\OpenStellarFirm-0.3.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\OpenStellarFirm-0.3.1-win-x64.exe -Algorithm SHA256
 ```
 
 **Works with** Ollama, LM Studio, OpenAI, Claude, Gemini, OpenRouter, any
