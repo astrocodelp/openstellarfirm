@@ -990,5 +990,4 @@ export const IPC = {
 
 /** Every answer over IPC, so an error arrives as a plain sentence. */
 export type IpcResult<T> =
-  | { ok: true; value: T }
-  | { ok: false; error: string };
+  { ok: true; value: T } | { ok: false; error: string };

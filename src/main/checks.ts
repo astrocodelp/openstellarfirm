@@ -56,13 +56,7 @@ export const GAVE_UP_LINE =
   "Three checks in a row did not work, so checking on its own is off now. Look at Models, then turn it on again in Settings, under Main assistant.";
 
 export type CheckOutcome =
-  | "ran"
-  | "off"
-  | "quiet"
-  | "not-due"
-  | "busy"
-  | "limit"
-  | "no-text";
+  "ran" | "off" | "quiet" | "not-due" | "busy" | "limit" | "no-text";
 
 export interface CheckerDeps {
   now(): Date;

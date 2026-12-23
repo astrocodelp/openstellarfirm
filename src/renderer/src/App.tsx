@@ -57,9 +57,7 @@ import { ErrorLine, message as errorText, Nova } from "./ui";
 import { Welcome } from "./Welcome";
 
 type View =
-  | { name: "chat" }
-  | { name: "assistant"; id?: string }
-  | { name: "settings" };
+  { name: "chat" } | { name: "assistant"; id?: string } | { name: "settings" };
 
 function without<T>(record: Record<string, T>, key: string): Record<string, T> {
   const { [key]: _gone, ...rest } = record;

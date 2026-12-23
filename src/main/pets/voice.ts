@@ -40,11 +40,7 @@ export const ELEVENLABS_VOICES: Readonly<Record<PetVoiceId, string>> = {
 };
 
 export type VoiceFailure =
-  | "key-missing"
-  | "key-refused"
-  | "quota"
-  | "busy"
-  | "unavailable";
+  "key-missing" | "key-refused" | "quota" | "busy" | "unavailable";
 
 /** Why a spoken call did not work, with no text of the answer in it. */
 export class VoiceError extends Error {

@@ -156,11 +156,7 @@ export interface RecordFrame {
 }
 
 export type RecordStopReason =
-  | "person"
-  | "time"
-  | "frames"
-  | "gone"
-  | "private";
+  "person" | "time" | "frames" | "gone" | "private";
 
 export interface RecordStatus {
   recording: boolean;
