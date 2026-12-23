@@ -447,7 +447,7 @@ describe("workflow contract", () => {
     expect(workflow).toContain("macos-15");
     expect(workflow).toContain("windows-latest");
     expect(workflow).toContain(
-      "softprops/action-gh-release@76df9a0d4636bcedaa4271df5a97749b18adabf5",
+      "softprops/action-gh-release@b8fc24e13ab96efed5a0dd7ec0e96411a26065e3",
     );
   });
 
