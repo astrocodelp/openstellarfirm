@@ -293,9 +293,7 @@ let serialChooser: SerialChooser | undefined;
 
 /** How an answer ended, for the desk pets' notices. */
 type AnswerEnd =
-  | { kind: "answered"; text: string }
-  | { kind: "failed" }
-  | { kind: "stopped" };
+  { kind: "answered"; text: string } | { kind: "failed" } | { kind: "stopped" };
 
 /** Called when a step of an assistant's run starts to wait for the person. */
 const needsYouSignals = new Map<string, () => void>();

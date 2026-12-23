@@ -113,8 +113,7 @@ export interface ListInput {
 
 /** What one model turn produces: text as it arrives, then any tool calls. */
 export type TurnEvent =
-  | { type: "text"; text: string }
-  | { type: "calls"; calls: ToolCall[] };
+  { type: "text"; text: string } | { type: "calls"; calls: ToolCall[] };
 
 export class ModelError extends Error {
   constructor(

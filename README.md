@@ -17,7 +17,7 @@ too. No account, no cloud saving, no telemetry.
 
 Download the newest build for your system from the
 [Releases page](https://github.com/astrocodelp/openstellarfirm/releases).
-Until the first release is out, run it from source (see [Run it](#run-it)).
+You can also run it from source (see [Run it](#run-it)).
 The builds are not signed yet, so your system warns you the first time:
 [Install a release](#install-a-release) says how to open one. Check the file
 you downloaded against the sums file beside it first:
@@ -29,7 +29,7 @@ sha256sum -c SHA256SUMS.txt --ignore-missing           # Linux
 
 ```powershell
 # Windows: compare with the file's line in SHA256SUMS.txt
-Get-FileHash .\OpenStellarFirm-0.1.0-win-x64.exe -Algorithm SHA256
+Get-FileHash .\OpenStellarFirm-0.3.0-win-x64.exe -Algorithm SHA256
 ```
 
 **Works with** Ollama, LM Studio, OpenAI, Claude, Gemini, OpenRouter, any
@@ -45,7 +45,9 @@ open to read, change and share, not to sell (see [Licence](#licence)).
 > **Early.** An assistant can talk, read and add files in folders you pick,
 > read web pages you allow, use the tools of servers you connect, look at
 > your screen when you approve, and, where Docker runs, use a computer of its
-> own in Docker. It cannot click, type or use your own apps.
+> own in Docker. It cannot click, type or use your own apps itself; if you
+> turn on [Open Computer](docs/OPEN-COMPUTER.md), NVIDIA's `noca` can, on a
+> machine you link to it.
 > See [What is built](#what-is-built) and the [Roadmap](#roadmap).
 
 OpenStellarFirm is the source-available sibling of

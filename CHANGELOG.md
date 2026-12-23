@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-23
+
 ### Added
 
 - Open Computer, off until you turn it on: assistants can hand one whole task to
@@ -15,23 +17,6 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   See `docs/OPEN-COMPUTER.md`.
 - An "Open Computer" ready-made assistant and a "Computer tasks" skill, ticked
   by twelve ready-made assistants.
-
-### Changed
-
-- The Scientist, Coder and Mechanical engineer briefs now say they cannot run
-  programs only when the chat has no computer.
-
-## [0.3.0-rc.2] - 2026-12-15
-
-### Changed
-
-- Updated the desktop runtime to Electron 45.7.0 on macOS and Windows.
-- Updated Vite, Vitest, Node and React types, and the build and release workflows.
-
-## [0.3.0-rc.1] - 2026-12-15
-
-### Added
-
 - Model Trainer helps prepare datasets, compare fine-tuning results and set a budget. It starts with zero paid compute.
 - Export an assistant or selected remote MCP connections to StellarFirm. Review the JSON and reconnect credentials in the cloud.
 - Local calculations and text counts, plus paging and exact search when reading long files.
@@ -46,10 +31,18 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   argument on the card and no Always allow, and carry `agent: "openstellarfirm"`. See
   `docs/ASIDE.md`.
 
+### Changed
+
+- The Scientist, Coder and Mechanical engineer briefs now say they cannot run
+  programs only when the chat has no computer.
+- Updated the desktop runtime to Electron 45.7.0 on macOS and Windows.
+- Updated Vite, Vitest, Node and React types, and the build and release workflows.
+
 ### Security
 
 - Keep credentials bound to their connections, check tool access and limit model responses and tool output.
 - Update packaging dependencies and exclude the static site from the desktop package.
+- The folder helper is now built with Go 1.27.5, and the build tools use a patched `semver`.
 
 ### Fixed
 
@@ -402,8 +395,7 @@ product name was set used `~/.config/openstellarfirm`.
   scripts pin their build images by digest, and a release build runs only in
   a Fly app named for it (there is no default).
 
-[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.2...HEAD
-[0.3.0-rc.2]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0-rc.1...v0.3.0-rc.2
-[0.3.0-rc.1]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...v0.3.0-rc.1
+[Unreleased]: https://github.com/astrocodelp/openstellarfirm/compare/v0.3.0...HEAD
+[0.3.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.2.0...v0.3.0
 [0.2.0]: https://github.com/astrocodelp/openstellarfirm/compare/v0.1.0...v0.2.0
 [0.1.0]: https://github.com/astrocodelp/openstellarfirm/releases/tag/v0.1.0

@@ -3410,18 +3410,18 @@ kbd {
 :where(:root[data-motion="full"]) {
   /* Hover and press: colour, and a small press, at once. */
   :is(
-      .btn,
-      .icon-btn,
-      .choice,
-      .row,
-      .nav-item,
-      .close-btn,
-      .link,
-      .link-btn,
-      .read-aloud,
-      .input,
-      .composer
-    ) {
+    .btn,
+    .icon-btn,
+    .choice,
+    .row,
+    .nav-item,
+    .close-btn,
+    .link,
+    .link-btn,
+    .read-aloud,
+    .input,
+    .composer
+  ) {
     transition:
       background-color var(--dur-press) var(--ease-out),
       border-color var(--dur-press) var(--ease-out),

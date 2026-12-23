@@ -37,11 +37,7 @@ export type PaletteTarget =
   | { kind: "save-chat"; assistantId: string };
 
 export type PaletteGroup =
-  | "assistants"
-  | "actions"
-  | "settings"
-  | "connections"
-  | "chats";
+  "assistants" | "actions" | "settings" | "connections" | "chats";
 
 /** The order the groups are shown in. Chats go last: there can be many. */
 export const GROUP_ORDER: readonly PaletteGroup[] = [
